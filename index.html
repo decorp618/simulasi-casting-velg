@@ -1,0 +1,2013 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Simulasi 3D Sand Casting Velg Al-Mg</title>
+<style>
+  :root {
+    --bg: #0b1019;
+    --panel: rgba(15, 22, 35, 0.92);
+    --panel-solid: #101827;
+    --border: rgba(148, 163, 184, 0.16);
+    --text: #e6edf7;
+    --muted: #93a4bd;
+    --accent: #f59e0b;
+    --accent2: #38bdf8;
+    --ok: #22c55e;
+    --warn: #f59e0b;
+    --bad: #ef4444;
+    --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    --sans: "Segoe UI", system-ui, -apple-system, Roboto, sans-serif;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body {
+    width: 100%; height: 100%; overflow: hidden;
+    background: var(--bg); color: var(--text);
+    font-family: var(--sans); font-size: 13px;
+  }
+  .app {
+    display: grid;
+    grid-template-columns: 310px 1fr 330px;
+    grid-template-rows: 52px 1fr 168px;
+    width: 100vw; height: 100vh;
+  }
+  /* Header */
+  header {
+    grid-column: 1 / -1;
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 0 16px;
+    background: #0d1422;
+    border-bottom: 1px solid var(--border);
+  }
+  .brand { display: flex; align-items: center; gap: 10px; }
+  .badge {
+    width: 28px; height: 28px; border-radius: 7px;
+    background: linear-gradient(135deg, #f97316, #facc15);
+    display: grid; place-items: center;
+    color: #111; font-weight: 900; font-size: 14px;
+    box-shadow: 0 0 16px rgba(249,115,22,0.35);
+  }
+  header h1 { font-size: 14.5px; font-weight: 700; letter-spacing: 0.2px; }
+  header .sub { font-size: 11px; color: var(--muted); }
+  .hdr-actions { display: flex; align-items: center; gap: 8px; }
+  .phase-pill {
+    padding: 4px 10px; border-radius: 99px; font-size: 11px; font-weight: 600;
+    border: 1px solid var(--border); background: rgba(255,255,255,0.04);
+    display: flex; align-items: center; gap: 6px;
+  }
+  .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 8px currentColor; }
+  button {
+    font-family: inherit; font-size: 11.5px; font-weight: 600;
+    color: var(--text); background: #192438; border: 1px solid var(--border);
+    border-radius: 6px; padding: 5px 10px; cursor: pointer;
+    transition: all 0.15s ease;
+  }
+  button:hover { background: #23324d; border-color: rgba(255,255,255,0.28); }
+  button.primary {
+    background: linear-gradient(135deg, #ea580c, #f59e0b);
+    color: #0b0f17; border-color: transparent;
+  }
+  button.primary:hover { filter: brightness(1.08); }
+  button.active {
+    background: rgba(56, 189, 248, 0.2); border-color: var(--accent2); color: #bae6fd;
+  }
+
+  /* Side panels */
+  .side-left, .side-right {
+    background: var(--panel);
+    overflow-y: auto;
+    padding: 12px;
+    display: flex; flex-direction: column; gap: 10px;
+  }
+  .side-left { border-right: 1px solid var(--border); }
+  .side-right { border-left: 1px solid var(--border); }
+  .card {
+    background: rgba(255,255,255,0.025);
+    border: 1px solid var(--border);
+    border-radius: 9px;
+    padding: 10px 11px;
+  }
+  .card-title {
+    font-size: 10.5px; font-weight: 700; text-transform: uppercase;
+    letter-spacing: 0.7px; color: var(--accent2);
+    margin-bottom: 8px; display: flex; justify-content: space-between; align-items: center;
+  }
+  .ctrl { margin-bottom: 9px; }
+  .ctrl:last-child { margin-bottom: 0; }
+  .ctrl-top { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 3px; }
+  .ctrl label { font-size: 11.5px; color: #cbd5e1; }
+  .ctrl .val { font-family: var(--mono); font-size: 11.5px; font-weight: 700; color: var(--accent); }
+  .ctrl .hint { font-size: 10px; color: var(--muted); margin-top: 2px; }
+  input[type="range"] {
+    -webkit-appearance: none; appearance: none;
+    width: 100%; height: 5px; border-radius: 4px;
+    background: #233044; outline: none;
+  }
+  input[type="range"]::-webkit-slider-thumb {
+    -webkit-appearance: none; appearance: none;
+    width: 14px; height: 14px; border-radius: 50%;
+    background: var(--accent); border: 2px solid #0b1019; cursor: pointer;
+    box-shadow: 0 0 8px rgba(245,158,11,0.5);
+  }
+  select {
+    width: 100%; padding: 6px 8px; border-radius: 6px;
+    background: #141d2e; color: var(--text); border: 1px solid var(--border);
+    font-size: 12px; outline: none;
+  }
+  .btn-group { display: grid; grid-template-columns: repeat(3, 1fr); gap: 5px; }
+  .btn-group.two { grid-template-columns: repeat(2, 1fr); }
+  .check-row { display: flex; align-items: center; justify-content: space-between; padding: 3px 0; font-size: 11.5px; color: #cbd5e1; }
+  .check-row input { accent-color: var(--accent2); width: 15px; height: 15px; cursor: pointer; }
+
+  /* Center viewport */
+  .viewport {
+    position: relative;
+    overflow: hidden;
+    background: radial-gradient(circle at 50% 42%, #19263a 0%, #0b111c 75%);
+  }
+  #glCanvas, #hudCanvas {
+    position: absolute; inset: 0; width: 100%; height: 100%; display: block;
+  }
+  #hudCanvas { pointer-events: none; }
+  .cam-bar {
+    position: absolute; top: 10px; left: 10px;
+    display: flex; flex-wrap: wrap; gap: 5px;
+    z-index: 4;
+  }
+  .legend-bar {
+    position: absolute; right: 12px; top: 12px;
+    width: 58px; padding: 8px 6px;
+    background: rgba(11, 16, 25, 0.78);
+    border: 1px solid var(--border); border-radius: 8px;
+    display: flex; flex-direction: column; align-items: center; gap: 4px;
+    z-index: 4;
+  }
+  .legend-grad {
+    width: 14px; height: 185px; border-radius: 4px;
+    border: 1px solid rgba(255,255,255,0.2);
+    background: linear-gradient(to top,
+      #4a5568 0%,
+      #5b3a70 18%,
+      #8b1d41 34%,
+      #d9381e 52%,
+      #f97316 70%,
+      #facc15 86%,
+      #fff8cc 100%);
+  }
+  .legend-labels {
+    display: flex; flex-direction: column; justify-content: space-between;
+    font-family: var(--mono); font-size: 9.5px; color: #dbe4f0;
+    position: relative; height: 185px; text-align: left;
+  }
+  .legend-wrap { display: flex; gap: 5px; align-items: stretch; }
+  .vp-hint {
+    position: absolute; left: 12px; bottom: 10px;
+    font-size: 10.5px; color: rgba(203,213,225,0.75);
+    background: rgba(11,16,25,0.65); padding: 4px 8px; border-radius: 5px;
+    border: 1px solid var(--border); pointer-events: none;
+  }
+  .vp-status {
+    position: absolute; right: 82px; bottom: 10px;
+    font-family: var(--mono); font-size: 11px; color: #e2e8f0;
+    background: rgba(11,16,25,0.78); padding: 5px 10px; border-radius: 6px;
+    border: 1px solid var(--border); pointer-events: none;
+  }
+
+  /* Bottom timeline + cooling curve */
+  .bottom {
+    grid-column: 1 / -1;
+    background: #0d1422;
+    border-top: 1px solid var(--border);
+    display: grid;
+    grid-template-columns: 340px 1fr;
+    gap: 12px;
+    padding: 9px 14px;
+    align-items: stretch;
+  }
+  .playback {
+    display: flex; flex-direction: column; justify-content: space-between;
+    padding-right: 10px; border-right: 1px solid var(--border);
+  }
+  .play-btns { display: flex; gap: 6px; align-items: center; }
+  .time-read { font-family: var(--mono); font-size: 16px; font-weight: 700; color: var(--accent); margin-left: auto; }
+  .scrub-wrap { display: flex; flex-direction: column; gap: 4px; }
+  .scrub-marks { display: flex; justify-content: space-between; font-size: 9.5px; color: var(--muted); font-family: var(--mono); }
+  .curve-box {
+    position: relative; width: 100%; height: 100%;
+    background: #0a101b; border: 1px solid var(--border); border-radius: 7px; overflow: hidden;
+  }
+  #curveCanvas { width: 100%; height: 100%; display: block; }
+
+  /* KPIs */
+  .kpi-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+  .kpi {
+    background: rgba(0,0,0,0.22); border: 1px solid var(--border);
+    border-radius: 7px; padding: 6px 8px;
+  }
+  .kpi .k { font-size: 9.5px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.4px; }
+  .kpi .v { font-family: var(--mono); font-size: 13.5px; font-weight: 700; margin-top: 2px; }
+  .kpi .s { font-size: 9.5px; color: var(--muted); }
+  .status-list { display: flex; flex-direction: column; gap: 5px; }
+  .diag {
+    font-size: 11px; line-height: 1.35; padding: 6px 8px; border-radius: 6px;
+    border-left: 3px solid var(--ok); background: rgba(34,197,94,0.08);
+  }
+  .diag.warn { border-color: var(--warn); background: rgba(245,158,11,0.1); }
+  .diag.bad { border-color: var(--bad); background: rgba(239,68,68,0.12); }
+  table.mini { width: 100%; border-collapse: collapse; font-size: 10.5px; }
+  table.mini th { text-align: left; color: var(--muted); font-weight: 600; padding: 3px 2px; border-bottom: 1px solid var(--border); }
+  table.mini td { padding: 3px 2px; font-family: var(--mono); border-bottom: 1px solid rgba(255,255,255,0.04); }
+  table.mini td:first-child { font-family: var(--sans); font-weight: 600; }
+  .score-box {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 8px 10px; border-radius: 8px;
+    background: linear-gradient(135deg, rgba(245,158,11,0.14), rgba(56,189,248,0.08));
+    border: 1px solid rgba(245,158,11,0.3);
+  }
+  .score-num { font-family: var(--mono); font-size: 24px; font-weight: 800; }
+  .sw { display: inline-block; width: 8px; height: 8px; border-radius: 2px; margin-right: 4px; vertical-align: middle; }
+  .gl-err {
+    position: absolute; inset: 0; display: grid; place-items: center;
+    padding: 30px; text-align: center; color: #fca5a5; font-size: 14px;
+  }
+
+  /* Scrollbar */
+  ::-webkit-scrollbar { width: 6px; }
+  ::-webkit-scrollbar-track { background: transparent; }
+  ::-webkit-scrollbar-thumb { background: rgba(148,163,184,0.28); border-radius: 4px; }
+</style>
+</head>
+<body>
+<div class="app">
+  <header>
+    <div class="brand">
+      <div class="badge">Al</div>
+      <div>
+        <h1>Simulasi 3D Sand Casting — Velg Aluminium-Magnesium</h1>
+        <div class="sub">Cetakan Pasir Hijau (Bottom-Gated + Hub Riser) • Hidraulika Bernoulli, Chvorinov &amp; Kurva Pendinginan Termokopel</div>
+      </div>
+    </div>
+    <div class="hdr-actions">
+      <div class="phase-pill"><span class="dot" id="phaseDot"></span><span id="phaseText">Siap Penuangan</span></div>
+      <button id="btnExport">Ekspor CSV</button>
+    </div>
+  </header>
+
+  <!-- LEFT PANEL -->
+  <aside class="side-left">
+    <div class="card">
+      <div class="card-title">Material &amp; Cetakan</div>
+      <div class="ctrl">
+        <div class="ctrl-top"><label>Paduan Logam (Al-Mg)</label></div>
+        <select id="selAlloy">
+          <option value="al4mg">Al-4Mg (514.0) — Tliq 643°C / Tsol 585°C</option>
+          <option value="al7mg" selected>Al-7Mg (535.0) — Tliq 625°C / Tsol 555°C</option>
+          <option value="al10mg">Al-10Mg (520.0) — Tliq 604°C / Tsol 450°C</option>
+          <option value="a356">AlSi7Mg (A356) — Pembanding Velg</option>
+        </select>
+      </div>
+      <div class="ctrl">
+        <div class="ctrl-top"><label>Kondisi Cetakan Pasir</label></div>
+        <select id="selMold">
+          <option value="dry">Dry Sand (Pendinginan Lambat, 0.72×)</option>
+          <option value="green" selected>Green Sand Standar (1.00×)</option>
+          <option value="chill">Green Sand + Chill Besi di Hub (1.75×)</option>
+          <option value="zircon">Pasir Zirkon / Pendinginan Cepat (2.15×)</option>
+        </select>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-title">3 Variabel Utama Skripsi</div>
+
+      <div class="ctrl">
+        <div class="ctrl-top">
+          <label>1. Suhu Tuang (T<sub>pour</sub>)</label>
+          <span class="val" id="valTpour">720 °C</span>
+        </div>
+        <input type="range" id="slTpour" min="650" max="800" step="5" value="720" />
+        <div class="hint" id="hintSuperheat">Superheat: +95 °C di atas T<sub>liq</sub></div>
+      </div>
+
+      <div class="ctrl">
+        <div class="ctrl-top">
+          <label>2. Kecepatan Aliran Gate (v<sub>gate</sub>)</label>
+          <span class="val" id="valVel">0.46 m/s</span>
+        </div>
+        <input type="range" id="slVel" min="0.18" max="1.20" step="0.02" value="0.46" />
+        <div class="hint" id="hintVel">Batas laminar kritis Al-Mg ≈ 0.50 m/s</div>
+      </div>
+
+      <div class="ctrl">
+        <div class="ctrl-top">
+          <label>3. Faktor Laju Pendinginan (k<sub>cool</sub>)</label>
+          <span class="val" id="valCool">1.00×</span>
+        </div>
+        <input type="range" id="slCool" min="0.55" max="2.60" step="0.05" value="1.00" />
+        <div class="hint" id="hintCool">Menyesuaikan daya serap panas cetakan (b<sub>s</sub>)</div>
+      </div>
+
+      <div class="ctrl">
+        <div class="ctrl-top">
+          <label>Rasio Ukuran Riser (vs Hub)</label>
+          <span class="val" id="valRiser">1.25×</span>
+        </div>
+        <input type="range" id="slRiser" min="0.75" max="1.60" step="0.05" value="1.25" />
+        <div class="hint">Syarat Chvorinov: M<sub>riser</sub> ≥ 1.20× M<sub>hub</sub></div>
+      </div>
+
+      <div class="ctrl">
+        <div class="ctrl-top">
+          <label>Suhu Awal Cetakan (T<sub>mold</sub>)</label>
+          <span class="val" id="valTmold">30 °C</span>
+        </div>
+        <input type="range" id="slTmold" min="20" max="150" step="5" value="30" />
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-title">Mode Tampilan 3D</div>
+      <div class="btn-group" style="margin-bottom:8px;">
+        <button id="mTrans" class="active">Transparan</button>
+        <button id="mCut">Penampang</button>
+        <button id="mCavity">Velg Saja</button>
+      </div>
+      <div class="ctrl" id="clipCtrl" style="display:none; margin-bottom:8px;">
+        <div class="ctrl-top"><label>Posisi Irisan (Z)</label><span class="val" id="valClip">0.0 cm</span></div>
+        <input type="range" id="slClip" min="-18" max="18" step="0.5" value="0" />
+      </div>
+      <div class="check-row"><span>Tampilkan Label Komponen</span><input type="checkbox" id="chkLabels" checked /></div>
+      <div class="check-row"><span>Tampilkan Termokopel (T1–T4)</span><input type="checkbox" id="chkTC" checked /></div>
+      <div class="check-row"><span>Sorot Hot Spot / Shrinkage</span><input type="checkbox" id="chkHotspot" checked /></div>
+      <div class="check-row"><span>Partikel Aliran Logam Cair</span><input type="checkbox" id="chkPart" checked /></div>
+      <div class="check-row"><span>Tampilkan Inti Pasir (Core)</span><input type="checkbox" id="chkCore" checked /></div>
+    </div>
+  </aside>
+
+  <!-- CENTER 3D VIEWPORT -->
+  <main class="viewport" id="viewport">
+    <canvas id="glCanvas"></canvas>
+    <canvas id="hudCanvas"></canvas>
+
+    <div class="cam-bar">
+      <button data-cam="iso" class="active">Isometrik</button>
+      <button data-cam="cut">Penampang Hub</button>
+      <button data-cam="top">Atas</button>
+      <button data-cam="front">Samping</button>
+      <button data-cam="reset">Reset</button>
+    </div>
+
+    <div class="legend-bar">
+      <div style="font-size:9px;color:var(--muted);font-weight:700;">SUHU °C</div>
+      <div class="legend-wrap">
+        <div class="legend-grad"></div>
+        <div class="legend-labels" id="legendLabels">
+          <span>780</span><span>640</span><span>555</span><span>400</span><span>200</span>
+        </div>
+      </div>
+      <div style="font-size:8.5px;color:var(--muted);text-align:center;">Solid → Cair</div>
+    </div>
+
+    <div class="vp-hint">Seret: Putar 3D &nbsp;•&nbsp; Scroll: Zoom &nbsp;•&nbsp; Velg Ø400 mm (≈3.9 L / 10.2 kg)</div>
+    <div class="vp-status" id="vpStatus">Fill: 0% | T_hub: — | T_rim: —</div>
+  </main>
+
+  <!-- RIGHT PANEL -->
+  <aside class="side-right">
+    <div class="score-box">
+      <div>
+        <div style="font-size:10px;color:var(--muted);text-transform:uppercase;letter-spacing:0.6px;">Estimasi Kualitas Coran</div>
+        <div style="font-size:11.5px;font-weight:600;" id="scoreLabel">Sangat Baik</div>
+      </div>
+      <div class="score-num" id="scoreVal" style="color:var(--ok);">92</div>
+    </div>
+
+    <div class="card">
+      <div class="card-title">Parameter Hidraulika &amp; Aliran</div>
+      <div class="kpi-grid">
+        <div class="kpi">
+          <div class="k">Waktu Isi (t<sub>fill</sub>)</div>
+          <div class="v" id="kTfill">—</div>
+          <div class="s">Total vol ≈ 4.35 L</div>
+        </div>
+        <div class="kpi">
+          <div class="k">Debit Aliran (Q)</div>
+          <div class="v" id="kQ">—</div>
+          <div class="s">3× ingate bottom</div>
+        </div>
+        <div class="kpi">
+          <div class="k">Bilangan Reynolds</div>
+          <div class="v" id="kRe">—</div>
+          <div class="s" id="kReSub">—</div>
+        </div>
+        <div class="kpi">
+          <div class="k">Bilangan Froude</div>
+          <div class="v" id="kFr">—</div>
+          <div class="s" id="kFrSub">—</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-title">Solidifikasi &amp; Mikrostruktur (Chvorinov)</div>
+      <table class="mini">
+        <thead>
+          <tr><th>Zona</th><th>M (cm)</th><th>t<sub>s</sub> (s)</th><th>dT/dt</th><th>SDAS</th></tr>
+        </thead>
+        <tbody id="zoneTable"></tbody>
+      </table>
+      <div style="font-size:9.8px;color:var(--muted);margin-top:6px;line-height:1.35;">
+        <b>C<sub>m</sub>:</b> <span id="kCm" style="font-family:var(--mono);color:#e2e8f0;">—</span> s/cm² •
+        SDAS = 39 · (dT/dt)<sup>−0.33</sup> (µm). Laju pendinginan lebih tinggi → butir dendrit lebih halus &amp; kuat.
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-title">Diagnosis Risiko Cacat</div>
+      <div class="status-list" id="diagList"></div>
+    </div>
+
+    <div class="card">
+      <div class="card-title">Komponen Utama Sistem</div>
+      <div style="font-size:10.7px;color:#cbd5e1;line-height:1.45;">
+        • <b>Pouring Basin &amp; Tapered Sprue:</b> meredam percikan &amp; mencegah aspirasi udara.<br/>
+        • <b>Bottom Runner &amp; 3 Ingate:</b> mengisi velg dari bawah ke atas secara tenang.<br/>
+        • <b>Cope &amp; Drag (Green Sand):</b> cetakan pasir cetak + <i>Core</i> lubang poros.<br/>
+        • <b>Top Hub Riser &amp; Vent:</b> kompensasi susut (<i>shrinkage</i>) &amp; buangan gas.
+      </div>
+    </div>
+  </aside>
+
+  <!-- BOTTOM TIMELINE & COOLING CURVE -->
+  <section class="bottom">
+    <div class="playback">
+      <div class="play-btns">
+        <button id="btnPlay" class="primary">❚❚ Jeda</button>
+        <button id="btnRestart">↺ Ulang</button>
+        <select id="selSpeed" style="width:auto;padding:4px 6px;font-size:11px;">
+          <option value="auto" selected>Kecepatan Auto</option>
+          <option value="1">1× (Real)</option>
+          <option value="5">5×</option>
+          <option value="15">15×</option>
+          <option value="40">40×</option>
+        </select>
+        <span class="time-read" id="timeRead">0.0 s</span>
+      </div>
+      <div class="scrub-wrap">
+        <input type="range" id="slTime" min="0" max="1000" step="1" value="0" />
+        <div class="scrub-marks">
+          <span>0 s</span>
+          <span id="markFill">Isi: —</span>
+          <span id="markRim">Rim Beku: —</span>
+          <span id="markEnd">— s</span>
+        </div>
+      </div>
+      <div style="font-size:10px;color:var(--muted);display:flex;gap:10px;flex-wrap:wrap;">
+        <span><i class="sw" style="background:#ef4444"></i>T1 Hub</span>
+        <span><i class="sw" style="background:#f59e0b"></i>T2 Spoke</span>
+        <span><i class="sw" style="background:#38bdf8"></i>T3 Rim</span>
+        <span><i class="sw" style="background:#c084fc"></i>T4 Riser</span>
+        <span><i class="sw" style="background:#22c55e"></i>T5 Flange</span>
+      </div>
+    </div>
+    <div class="curve-box">
+      <canvas id="curveCanvas"></canvas>
+    </div>
+  </section>
+</div>
+
+<script>
+(() => {
+  'use strict';
+
+  // =========================================================================
+  // 1. ALLOY & MOLD DATABASES (SI Units)
+  // =========================================================================
+  const ALLOYS = {
+    al4mg: {
+      name: 'Al-4Mg (514.0)', Tliq: 643, Tsol: 585,
+      rho: 2650, cp: 1080, L: 395000, k: 138, mu: 0.00130, vCrit: 0.50,
+      sdasA: 39, sdasB: 0.33
+    },
+    al7mg: {
+      name: 'Al-7Mg (535.0)', Tliq: 625, Tsol: 555,
+      rho: 2620, cp: 1095, L: 390000, k: 125, mu: 0.00140, vCrit: 0.48,
+      sdasA: 38, sdasB: 0.33
+    },
+    al10mg: {
+      name: 'Al-10Mg (520.0)', Tliq: 604, Tsol: 450,
+      rho: 2570, cp: 1110, L: 382000, k: 110, mu: 0.00150, vCrit: 0.45,
+      sdasA: 37, sdasB: 0.34
+    },
+    a356: {
+      name: 'AlSi7Mg (A356)', Tliq: 615, Tsol: 555,
+      rho: 2685, cp: 1080, L: 389000, k: 151, mu: 0.00120, vCrit: 0.52,
+      sdasA: 39, sdasB: 0.33
+    }
+  };
+
+  const MOLDS = {
+    dry:    { name: 'Dry Sand', k: 0.48, rho: 1480, cp: 980, mult: 0.72, chillHub: 1.0 },
+    green:  { name: 'Green Sand', k: 0.72, rho: 1550, cp: 1050, mult: 1.00, chillHub: 1.0 },
+    chill:  { name: 'Green Sand + Chill Hub', k: 0.72, rho: 1550, cp: 1050, mult: 1.00, chillHub: 1.95 },
+    zircon: { name: 'Zircon Sand', k: 1.55, rho: 2600, cp: 840, mult: 1.00, chillHub: 1.0 }
+  };
+
+  // Approximate geometric properties of our Ø400 mm wheel (in cm & m)
+  // Matches the exact 3D mesh dimensions built below!
+  const GEOM = {
+    A_gates_m2: 3 * (0.028 * 0.022),     // 3 ingates (28×22 mm each) = 0.001848 m²
+    Dh_gate_m: 4 * (0.028 * 0.022) / (2 * (0.028 + 0.022)), // 0.02464 m
+    V_wheel_L: 3.90,
+    V_gating_L: 0.45,
+    zones: {
+      flange: { label: 'Flange',  M: 0.56, yMin: -7.5, yMax: 7.5,  areaW: 0.25 },
+      rim:    { label: 'Rim',     M: 0.70, yMin: -6.5, yMax: 6.5,  areaW: 0.35 },
+      spoke:  { label: 'Spoke',   M: 0.96, yMin: -1.6, yMax: 1.0,  areaW: 0.25 },
+      hub:    { label: 'Hub',     M: 1.44, yMin: -5.2, yMax: 2.2,  areaW: 0.15 },
+      riser:  { label: 'Riser',   M: 1.80, yMin:  2.2, yMax: 13.6, areaW: 0.12 },
+      gate:   { label: 'Gating',  M: 0.78, yMin: -11.0, yMax: 14.5, areaW: 0.10 }
+    }
+  };
+
+  // =========================================================================
+  // 2. PHYSICS SIMULATION ENGINE (Hydraulics + Chvorinov + Enthalpy Solver)
+  // =========================================================================
+  const state = {
+    alloyKey: 'al7mg',
+    moldKey: 'green',
+    Tpour: 720,
+    vGate: 0.46,
+    kCool: 1.00,
+    riserRatio: 1.25,
+    Tmold: 30,
+    viewMode: 'trans', // 'trans' | 'cut' | 'cavity'
+    clipZ: 0.0,
+    showLabels: true,
+    showTC: true,
+    showHotspot: true,
+    showParticles: true,
+    showCore: true,
+    playing: true,
+    speed: 'auto',
+    simTime: 0,
+    sim: null
+  };
+
+  function runPhysics() {
+    const al = ALLOYS[state.alloyKey];
+    const md = MOLDS[state.moldKey];
+    const Tp = state.Tpour;
+    const vg = state.vGate;
+    const Tm = state.Tmold;
+
+    // Effective mold heat diffusivity b = sqrt(k * rho * cp) [J/(m²·K·s^0.5)]
+    const b_base = Math.sqrt(md.k * md.rho * md.cp) * md.mult * state.kCool;
+    const b_hub = b_base * md.chillHub;
+
+    // Fluid hydraulics
+    const riserExtraL = 0.78 * Math.pow(state.riserRatio / 1.25, 2.2);
+    const totalVol_L = GEOM.V_wheel_L + GEOM.V_gating_L + riserExtraL;
+    const totalVol_m3 = totalVol_L / 1000;
+    const Q_m3s = GEOM.A_gates_m2 * vg;
+    const Q_Ls = Q_m3s * 1000;
+    const tFill = totalVol_m3 / Q_m3s; // seconds
+
+    const Re = (al.rho * vg * GEOM.Dh_gate_m) / al.mu;
+    const Fr = vg / Math.sqrt(9.81 * GEOM.Dh_gate_m);
+
+    // Chvorinov mold constant Cm [s/cm²] (SI exact derivation)
+    const superheat = Math.max(0, Tp - al.Tliq);
+    const volHeat = al.rho * (al.L + al.cp * superheat);
+    const dT_eff = Math.max(100, al.Tliq - Tm);
+    const Cm_m2 = (Math.PI / 4) * Math.pow(volHeat / (b_base * dT_eff), 2);
+    const Cm_cm2 = Cm_m2 / 10000; // s/cm²
+    const Cm_hub_cm2 = (Math.PI / 4) * Math.pow(volHeat / (b_hub * dT_eff), 2) / 10000;
+
+    // Adjust riser modulus directly via slider
+    const M_hub = GEOM.zones.hub.M;
+    const M_riser = M_hub * state.riserRatio;
+    const M_flange = GEOM.zones.flange.M;
+    const M_rim = GEOM.zones.rim.M;
+    const M_spoke = GEOM.zones.spoke.M;
+    const M_gate = GEOM.zones.gate.M;
+
+    // Exact Chvorinov solidification times (s) from end of fill
+    const ts_chv = {
+      flange: Cm_cm2 * M_flange * M_flange,
+      rim:    Cm_cm2 * M_rim * M_rim,
+      spoke:  Cm_cm2 * M_spoke * M_spoke,
+      hub:    Cm_hub_cm2 * M_hub * M_hub,
+      riser:  Cm_cm2 * M_riser * M_riser * 1.02, // slightly insulated top open riser
+      gate:   Cm_cm2 * M_gate * M_gate * 0.92
+    };
+
+    // Total sim horizon: cover full solidification of hub + riser + cooling tail
+    const maxTs = Math.max(ts_chv.hub, ts_chv.riser);
+    const tEnd = Math.ceil((tFill + maxTs * 1.45) / 20) * 20;
+
+    // Coupled enthalpy / effective cp thermal solver (6 zones)
+    // Nodes: flange, rim, spoke, hub, riser, gate
+    const keys = ['flange', 'rim', 'spoke', 'hub', 'riser', 'gate'];
+    const modMap = { flange: M_flange, rim: M_rim, spoke: M_spoke, hub: M_hub, riser: M_riser, gate: M_gate };
+    const bMap = { flange: b_base, rim: b_base, spoke: b_base, hub: b_hub, riser: b_base * 0.96, gate: b_base * 1.05 };
+    // Fraction of fill when metal reaches each zone (bottom-gated!)
+    const fillArrival = { gate: 0.04, flange: 0.14, rim: 0.22, spoke: 0.48, hub: 0.54, riser: 0.80 };
+    // Transit cooling loss (more loss if slow fill!)
+    const slowFactor = Math.min(2.6, Math.max(0.5, tFill / 4.2));
+    const initDrop = { gate: 4, flange: 14, rim: 10, spoke: 15, hub: 13, riser: 18 };
+
+    // Pre-allocate history array (fixed ~520 samples, non-uniform dense during fill)
+    const dtSim = Math.min(0.35, tEnd / 1800);
+    const steps = Math.ceil(tEnd / dtSim);
+    const sampleEvery = Math.max(1, Math.floor(steps / 420));
+
+    // State per zone: Enthalpy H [J/kg] relative to Tmold
+    // T <-> H piecewise linear with mushy zone latent heat release
+    const H_sol = al.cp * (al.Tsol - Tm);
+    const H_liq = al.cp * (al.Tliq - Tm) + al.L;
+    const tempFromH = (H) => {
+      if (H <= H_sol) return Tm + H / al.cp;
+      if (H >= H_liq) return al.Tliq + (H - H_liq) / al.cp;
+      return al.Tsol + ((H - H_sol) / al.L) * (al.Tliq - al.Tsol);
+    };
+    const fsFromH = (H) => {
+      if (H >= H_liq) return 0;
+      if (H <= H_sol) return 1;
+      return 1 - (H - H_sol) / al.L;
+    };
+    const hFromT = (T) => {
+      if (T >= al.Tliq) return H_liq + al.cp * (T - al.Tliq);
+      if (T <= al.Tsol) return Math.max(0, al.cp * (T - Tm));
+      return H_sol + al.L * ((T - al.Tsol) / (al.Tliq - al.Tsol));
+    };
+
+    const H = {};
+    const T = {};
+    const fs = {};
+    const started = {};
+    const tLiquidusPass = {};
+    const tSolidusPass = {};
+    const minT = {};
+
+    keys.forEach(k => {
+      H[k] = 0; T[k] = Tm; fs[k] = 0; started[k] = false;
+      tLiquidusPass[k] = null; tSolidusPass[k] = null; minT[k] = Tp;
+    });
+
+    // Inter-zone conduction weights [1/s] (heat transfer along wheel)
+    const links = [
+      ['flange', 'rim',   0.011],
+      ['rim',    'spoke', 0.008],
+      ['spoke',  'hub',   0.007],
+      ['hub',    'riser', 0.009],
+      ['gate',   'flange',0.003]
+    ];
+
+    const history = [];
+    const pushSample = (t) => {
+      const rec = { t };
+      keys.forEach(k => {
+        rec[k] = T[k];
+        rec['fs_' + k] = fs[k];
+      });
+      history.push(rec);
+    };
+
+    // Calibration factor so coupled solver matches Chvorinov curve cleanly
+    const fluxScale = 0.88;
+
+    for (let i = 0; i <= steps; i++) {
+      const t = i * dtSim;
+      // 1. Activate zones as melt arrives
+      for (const k of keys) {
+        const tArr = fillArrival[k] * tFill;
+        if (!started[k] && t >= tArr) {
+          started[k] = true;
+          const t0 = Math.max(al.Tsol - 10, Tp - initDrop[k] * slowFactor);
+          H[k] = hFromT(t0);
+          T[k] = t0;
+          fs[k] = fsFromH(H[k]);
+        }
+      }
+
+      // 2. Heat loss to sand mold (exact transient semi-infinite solid flux + small ambient conv)
+      const dH = {};
+      for (const k of keys) {
+        dH[k] = 0;
+        if (!started[k]) continue;
+        const dtFill = Math.max(0.4, t - fillArrival[k] * tFill);
+        const M_m = modMap[k] / 100; // cm -> m
+        const b = bMap[k];
+        // q'' = b * (T - Tm) / sqrt(pi * dt)  [W/m²]
+        // dH/dt [J/(kg·s)] = - q'' / (rho * M_m)
+        const qFlux = fluxScale * b * Math.max(0, T[k] - Tm) / Math.sqrt(Math.PI * dtFill);
+        const qAir = k === 'riser' ? 8 * Math.max(0, T[k] - Tm) : (k === 'gate' ? 28 * Math.max(0, T[k] - Tm) : 0);
+        // Floor radiative/long-time loss so cooling continues steadily in tail
+        const qMin = 0.20 * (b / 1080) * Math.max(0, T[k] - Tm) * 2.1;
+        dH[k] -= (Math.max(qFlux, qMin) + qAir) / (al.rho * M_m);
+      }
+
+      // 3. Inter-zone conduction
+      for (const [a, b, w] of links) {
+        if (started[a] && started[b]) {
+          const diff = al.cp * (T[a] - T[b]) * w;
+          dH[a] -= diff;
+          dH[b] += diff;
+        }
+      }
+
+      // 4. Advance enthalpy
+      for (const k of keys) {
+        if (!started[k]) continue;
+        H[k] = Math.max(0, H[k] + dH[k] * dtSim);
+        T[k] = tempFromH(H[k]);
+        fs[k] = fsFromH(H[k]);
+        if (tLiquidusPass[k] === null && T[k] <= al.Tliq) tLiquidusPass[k] = t;
+        if (tSolidusPass[k] === null && T[k] <= al.Tsol) tSolidusPass[k] = t;
+        if (T[k] < minT[k]) minT[k] = T[k];
+      }
+
+      if (i % sampleEvery === 0 || i === steps) {
+        pushSample(t);
+      }
+    }
+
+    // Compute cooling rates (dT/dt across mushy zone) & SDAS
+    const zonesOut = {};
+    for (const k of keys) {
+      const tL = tLiquidusPass[k] ?? (fillArrival[k] * tFill);
+      const tS = tSolidusPass[k] ?? (tFill + ts_chv[k]);
+      const mushyDur = Math.max(1.0, tS - tL);
+      const dTdt = (al.Tliq - al.Tsol) / mushyDur; // °C/s
+      const sdas = al.sdasA * Math.pow(Math.max(0.05, dTdt), -al.sdasB);
+      zonesOut[k] = {
+        label: GEOM.zones[k].label,
+        M: modMap[k],
+        ts: Math.max(1, tS - fillArrival[k] * tFill),
+        tsChv: ts_chv[k],
+        tL, tS,
+        dTdt,
+        sdas
+      };
+    }
+
+    // Defect diagnosis & quality score
+    const diags = [];
+    let score = 100;
+
+    // 1. Misrun / Cold Shut check (low superheat or slow fill)
+    const flangeEarlySolid = (tFill > 0.32 * zonesOut.flange.tsChv) || (superheat < 45);
+    const flangeWarn = (tFill > 0.18 * zonesOut.flange.tsChv) || (superheat < 65);
+    if (superheat < 35 || tFill > 0.35 * zonesOut.flange.tsChv) {
+      score -= 30;
+      diags.push({ level: 'bad', text: `<b>Risiko Misrun / Cold Shut Tinggi:</b> Superheat (+${superheat.toFixed(0)}°C) terlalu rendah atau waktu isi (${tFill.toFixed(1)} s) lambat. Logam berpotensi membeku sebelum memenuhi flange.` });
+    } else if (flangeWarn) {
+      score -= 10;
+      diags.push({ level: 'warn', text: `<b>Waspada Fluiditas:</b> Superheat (+${superheat.toFixed(0)}°C) agak sempit untuk dinding tipis flange (11 mm). Naikkan T<sub>pour</sub> ke ≥ 700°C.` });
+    } else {
+      diags.push({ level: 'ok', text: `<b>Fluiditas Baik:</b> Superheat +${superheat.toFixed(0)}°C & waktu isi ${tFill.toFixed(1)} s memadai untuk mengisi penuh rongga velg.` });
+    }
+
+    // 2. Turbulence / MgO Oxide Bifilm check (Campbell critical velocity)
+    const isTurb = vg > al.vCrit * 1.18 || Re > 12000;
+    const isTrans = vg > al.vCrit || Re > 8500;
+    if (isTurb) {
+      score -= 26;
+      diags.push({ level: 'bad', text: `<b>Turbulensi &amp; Oksida MgO Tinggi:</b> v<sub>gate</sub>=${vg.toFixed(2)} m/s melampaui batas kritis Al-Mg (${al.vCrit.toFixed(2)} m/s, Fr=${Fr.toFixed(2)}). Risiko <i>oxide bifilm</i> &amp; porositas gas!` });
+    } else if (isTrans) {
+      score -= 10;
+      diags.push({ level: 'warn', text: `<b>Aliran Transisi:</b> v<sub>gate</sub>=${vg.toFixed(2)} m/s sedikit di atas ${al.vCrit.toFixed(2)} m/s. Risiko kecil percikan di ingate.` });
+    } else {
+      diags.push({ level: 'ok', text: `<b>Aliran Tenang (Laminar-Transisi Aman):</b> v<sub>gate</sub>=${vg.toFixed(2)} m/s &lt; batas kritis ${al.vCrit.toFixed(2)} m/s. Minim jebakan udara.` });
+    }
+
+    // 3. Shrinkage / Directional Solidification check (Hub vs Riser)
+    const riserMargin = zonesOut.riser.tS - zonesOut.hub.tS;
+    const rimToHubOK = zonesOut.flange.tS < zonesOut.rim.tS && zonesOut.rim.tS < zonesOut.spoke.tS && zonesOut.spoke.tS < zonesOut.hub.tS;
+    let hubShrinkRisk = 0; // 0 = safe, 1 = severe
+    if (riserMargin < -5 || state.riserRatio < 1.02) {
+      hubShrinkRisk = 0.95;
+      score -= 28;
+      diags.push({ level: 'bad', text: `<b>Cacat Shrinkage di Hub!</b> Riser membeku lebih dulu dari hub (selisih ${riserMargin.toFixed(0)} s). Perbesar rasio riser (≥1.20×) atau pasang <i>chill</i> di hub.` });
+    } else if (riserMargin < 35 || state.riserRatio < 1.18) {
+      hubShrinkRisk = 0.52;
+      score -= 12;
+      diags.push({ level: 'warn', text: `<b>Margin Riser Tipis:</b> Riser hanya unggul ${Math.max(0,riserMargin).toFixed(0)} s dari hub. Potensi <i>micro-shrinkage porosity</i> di pusat hub.` });
+    } else {
+      hubShrinkRisk = 0.08;
+      diags.push({ level: 'ok', text: `<b>Solidifikasi Terarah Optimal:</b> ${rimToHubOK ? 'Flange → Rim → Spoke → Hub → Riser' : 'Hub disuplai baik oleh riser'} (riser unggul +${riserMargin.toFixed(0)} s).` });
+    }
+
+    // 4. Gas / High superheat warning for Al-Mg
+    if (Tp >= 765) {
+      score -= 12;
+      diags.push({ level: 'warn', text: `<b>T<sub>pour</sub> Sangat Tinggi (${Tp}°C):</b> Paduan Al-Mg menyerap gas H₂ lebih banyak &amp; memperkasar ukuran butir (SDAS naik).` });
+    }
+
+    score = Math.max(8, Math.min(100, Math.round(score)));
+
+    state.sim = {
+      al, md, Tp, vg, Tm, b_base, b_hub,
+      totalVol_L, Q_Ls, tFill, Re, Fr,
+      Cm_cm2, Cm_hub_cm2, tEnd,
+      zones: zonesOut, history, diags, score,
+      hubShrinkRisk, isTurb, isTrans, fillArrival,
+      superheat, riserMargin
+    };
+
+    if (state.simTime > tEnd) state.simTime = tEnd;
+    updateLegendUI();
+    updateAnalysisUI();
+    drawCoolingCurve();
+  }
+
+  function sampleSimAt(t) {
+    const hist = state.sim.history;
+    if (t <= 0) return hist[0];
+    if (t >= state.sim.tEnd) return hist[hist.length - 1];
+    // Binary search
+    let lo = 0, hi = hist.length - 1;
+    while (lo + 1 < hi) {
+      const mid = (lo + hi) >> 1;
+      if (hist[mid].t <= t) lo = mid; else hi = mid;
+    }
+    const a = hist[lo], b = hist[hi];
+    const u = (b.t === a.t) ? 0 : (t - a.t) / (b.t - a.t);
+    const out = { t };
+    for (const k of ['flange', 'rim', 'spoke', 'hub', 'riser', 'gate']) {
+      out[k] = a[k] + (b[k] - a[k]) * u;
+      out['fs_' + k] = a['fs_' + k] + (b['fs_' + k] - a['fs_' + k]) * u;
+    }
+    return out;
+  }
+
+  // =========================================================================
+  // 3. PROCEDURAL 3D MESH BUILDER (Wheel, Gating, Riser, Sand Mold, Core)
+  // =========================================================================
+  function createMeshBuilder() {
+    const pos = [], nrm = [], zoneId = [], uv = [];
+    // zoneId encoding: 0=gate, 1=flange, 2=rim, 3=spoke, 4=hub, 5=riser, 6=mold, 7=core
+    function pushTri(a, b, c, na, nb, nc, z, ua=[0,0], ub=[1,0], uc=[0,1]) {
+      pos.push(...a, ...b, ...c);
+      nrm.push(...na, ...nb, ...nc);
+      zoneId.push(z, z, z);
+      uv.push(...ua, ...ub, ...uc);
+    }
+    function faceNormal(a, b, c) {
+      const ux=b[0]-a[0], uy=b[1]-a[1], uz=b[2]-a[2];
+      const vx=c[0]-a[0], vy=c[1]-a[1], vz=c[2]-a[2];
+      const nx=uy*vz-uz*vy, ny=uz*vx-ux*vz, nz=ux*vy-uy*vx;
+      const len = Math.hypot(nx, ny, nz) || 1;
+      return [nx/len, ny/len, nz/len];
+    }
+    function pushQuad(a, b, c, d, z, na, nb, nc, nd) {
+      if (!na) {
+        const fn = faceNormal(a, b, c);
+        na = nb = nc = nd = fn;
+      }
+      pushTri(a, b, c, na, nb, nc, z, [0,0],[1,0],[1,1]);
+      pushTri(a, c, d, na, nc, nd, z, [0,0],[1,1],[0,1]);
+    }
+    function addBox(x0, y0, z0, x1, y1, z1, zId) {
+      const p000=[x0,y0,z0], p100=[x1,y0,z0], p110=[x1,y1,z0], p010=[x0,y1,z0];
+      const p001=[x0,y0,z1], p101=[x1,y0,z1], p111=[x1,y1,z1], p011=[x0,y1,z1];
+      pushQuad(p001, p101, p111, p011, zId); // +Z
+      pushQuad(p100, p000, p010, p110, zId); // -Z
+      pushQuad(p101, p100, p110, p111, zId); // +X
+      pushQuad(p000, p001, p011, p010, zId); // -X
+      pushQuad(p011, p111, p110, p010, zId); // +Y
+      pushQuad(p000, p100, p101, p001, zId); // -Y
+    }
+    // Surface of revolution around Y axis from closed or open 2D profile [(r,y), ...]
+    function addLathe(profile, segs, zFunc, closed=true) {
+      const count = closed ? profile.length : profile.length - 1;
+      for (let i = 0; i < count; i++) {
+        const p0 = profile[i];
+        const p1 = profile[(i + 1) % profile.length];
+        const dr = p1[0] - p0[0], dy = p1[1] - p0[1];
+        const segLen = Math.hypot(dr, dy) || 1;
+        // outward normal in (r,y) plane (CW profile matches (v00,v01,v11) winding)
+        const nr = -dy / segLen, ny = dr / segLen;
+        const zId = typeof zFunc === 'function' ? zFunc(p0, p1) : zFunc;
+        for (let s = 0; s < segs; s++) {
+          const a0 = (s / segs) * Math.PI * 2;
+          const a1 = ((s + 1) / segs) * Math.PI * 2;
+          const c0 = Math.cos(a0), s0 = Math.sin(a0);
+          const c1 = Math.cos(a1), s1 = Math.sin(a1);
+          const v00 = [p0[0]*c0, p0[1], p0[0]*s0];
+          const v10 = [p1[0]*c0, p1[1], p1[0]*s0];
+          const v11 = [p1[0]*c1, p1[1], p1[0]*s1];
+          const v01 = [p0[0]*c1, p0[1], p0[0]*s1];
+          const n0 = [nr*c0, ny, nr*s0];
+          const n1 = [nr*c1, ny, nr*s1];
+          pushTri(v00, v01, v11, n0, n1, n1, zId);
+          pushTri(v00, v11, v10, n0, n1, n0, zId);
+        }
+      }
+    }
+    // Cylinder / frustum between (x0,y0,z0) and (x1,y1,z1)
+    function addFrustumY(cx, cz, y0, r0, y1, r1, segs, zId, caps=true) {
+      const slope = (r0 - r1) / (y1 - y0 || 1);
+      for (let s = 0; s < segs; s++) {
+        const a0 = (s / segs) * Math.PI * 2;
+        const a1 = ((s + 1) / segs) * Math.PI * 2;
+        const c0 = Math.cos(a0), s0 = Math.sin(a0);
+        const c1 = Math.cos(a1), s1 = Math.sin(a1);
+        const p00 = [cx + r0*c0, y0, cz + r0*s0];
+        const p01 = [cx + r0*c1, y0, cz + r0*s1];
+        const p11 = [cx + r1*c1, y1, cz + r1*s1];
+        const p10 = [cx + r1*c0, y1, cz + r1*s0];
+        const ln = Math.hypot(1, slope);
+        const n0 = [c0/ln, slope/ln, s0/ln];
+        const n1 = [c1/ln, slope/ln, s1/ln];
+        pushTri(p00, p10, p11, n0, n0, n1, zId);
+        pushTri(p00, p11, p01, n0, n1, n1, zId);
+        if (caps) {
+          pushTri([cx,y1,cz], p11, p10, [0,1,0],[0,1,0],[0,1,0], zId);
+          pushTri([cx,y0,cz], p00, p01, [0,-1,0],[0,-1,0],[0,-1,0], zId);
+        }
+      }
+    }
+    // Swept horizontal ring runner arc
+    function addRingArc(rIn, rOut, y0, y1, aStart, aEnd, segs, zId) {
+      for (let s = 0; s < segs; s++) {
+        const a0 = aStart + (s / segs) * (aEnd - aStart);
+        const a1 = aStart + ((s + 1) / segs) * (aEnd - aStart);
+        const c0=Math.cos(a0), s0=Math.sin(a0), c1=Math.cos(a1), s1=Math.sin(a1);
+        const i00=[rIn*c0,y0,rIn*s0], o00=[rOut*c0,y0,rOut*s0];
+        const o01=[rOut*c1,y0,rOut*s1], i01=[rIn*c1,y0,rIn*s1];
+        const i10=[rIn*c0,y1,rIn*s0], o10=[rOut*c0,y1,rOut*s0];
+        const o11=[rOut*c1,y1,rOut*s1], i11=[rIn*c1,y1,rIn*s1];
+        // Outer, inner, top, bottom (right-handed outward normals)
+        pushQuad(o00, o10, o11, o01, zId, [c0,0,s0],[c0,0,s0],[c1,0,s1],[c1,0,s1]);
+        pushQuad(i01, i11, i10, i00, zId, [-c1,0,-s1],[-c1,0,-s1],[-c0,0,-s0],[-c0,0,-s0]);
+        pushQuad(i10, i11, o11, o10, zId, [0,1,0],[0,1,0],[0,1,0],[0,1,0]);
+        pushQuad(o00, o01, i01, i00, zId, [0,-1,0],[0,-1,0],[0,-1,0],[0,-1,0]);
+        if (s === 0) pushQuad(i00, i10, o10, o00, zId);
+        if (s === segs - 1) pushQuad(o01, o11, i11, i01, zId);
+      }
+    }
+    // Rotated tapered spoke bar from r0 to r1
+    function addSpoke(angle, r0, r1, w0, w1, yBot0, yTop0, yBot1, yTop1, zId) {
+      const ca = Math.cos(angle), sa = Math.sin(angle);
+      const tx = -sa, tz = ca; // tangential unit vector
+      const pt = (r, t, y) => [r*ca + t*tx, y, r*sa + t*tz];
+      const hw0 = w0/2, hw1 = w1/2;
+      // slight draft chamfer on top edges
+      const a0 = pt(r0, -hw0, yBot0), b0 = pt(r0, hw0, yBot0), c0 = pt(r0, hw0*0.86, yTop0), d0 = pt(r0, -hw0*0.86, yTop0);
+      const a1 = pt(r1, -hw1, yBot1), b1 = pt(r1, hw1, yBot1), c1 = pt(r1, hw1*0.86, yTop1), d1 = pt(r1, -hw1*0.86, yTop1);
+      pushQuad(d0, c0, c1, d1, zId); // top
+      pushQuad(a1, b1, b0, a0, zId); // bottom
+      pushQuad(b1, b0, c0, c1, zId); // side +theta
+      pushQuad(a0, a1, d1, d0, zId); // side -theta
+      pushQuad(a0, b0, c0, d0, zId); // cap inner
+      pushQuad(b1, a1, d1, c1, zId); // cap outer
+    }
+    // Radial rectangular bar (ingate / straight runner)
+    function addRadialBar(angle, r0, r1, w, y0, y1, zId) {
+      addSpoke(angle, r0, r1, w, w, y0, y1, y0, y1, zId);
+    }
+
+    return { pos, nrm, zoneId, uv, addBox, addLathe, addFrustumY, addRingArc, addSpoke, addRadialBar };
+  }
+
+  function buildCastingGeometry(riserRatio) {
+    const m = createMeshBuilder();
+
+    // 1. Rim Barrel + Upper/Lower Flanges (authentic wheel cross-section profile)
+    // Ordered CCW around interior so outward normals point out!
+    const rimProfile = [
+      [16.8, -6.2],
+      [16.8,  6.2],
+      [18.1,  6.6],
+      [19.9,  7.4],
+      [20.0,  6.4],
+      [18.6,  5.6],
+      [18.2,  4.8],
+      [18.2, -4.8],
+      [18.6, -5.6],
+      [20.0, -6.4],
+      [19.9, -7.4],
+      [18.1, -6.6]
+    ];
+    m.addLathe(rimProfile, 64, (p0, p1) => {
+      const avgY = 0.5 * (p0[1] + p1[1]);
+      return Math.abs(avgY) > 5.7 ? 1 : 2; // 1=flange, 2=rim
+    }, true);
+
+    // 2. Center Hub (CW profile: inner up -> top out -> outer down -> bottom in)
+    const hubProfile = [
+      [2.9, -5.2],
+      [2.9,  2.3],
+      [5.9,  2.3],
+      [6.4,  1.2],
+      [6.5, -2.0],
+      [6.2, -5.2]
+    ];
+    m.addLathe(hubProfile, 48, 4, true);
+
+    // 3. 5 Tapered Spokes (palang velg)
+    for (let i = 0; i < 5; i++) {
+      const ang = (i / 5) * Math.PI * 2 + 0.18;
+      m.addSpoke(ang, 5.4, 17.5, 4.3, 3.0, -1.5, 0.9, -1.2, 0.7, 3);
+    }
+
+    // 4. Annular Top Hub Riser (scales radially with riserRatio, CW profile!)
+    const rScale = Math.sqrt(riserRatio / 1.25);
+    const riserOut = Math.min(8.2, 5.8 * rScale);
+    const riserH = 12.2 + 2.0 * Math.max(0.75, riserRatio) - 1.0;
+    const riserProfile = [
+      [2.9, 2.2],
+      [2.9, riserH],
+      [riserOut * 0.94, riserH],
+      [riserOut, 3.8],
+      [riserOut * 0.92, 2.2]
+    ];
+    m.addLathe(riserProfile, 40, 5, true);
+
+    // 5. Small Vent / Flow-off Riser at opposite rim (+X)
+    m.addFrustumY(19.0, 0, 7.0, 1.35, 13.8, 1.1, 20, 5, true);
+
+    // 6. Gating System (Bottom-Gated on -X side)
+    // Pouring Basin
+    m.addBox(-34.0, 13.2, -3.4, -26.2, 17.4, 3.4, 0);
+    // Tapered Sprue (top r=2.1, bottom r=1.45 -> reduces air aspiration!)
+    m.addFrustumY(-30.0, 0, -9.2, 1.45, 13.6, 2.15, 24, 0, true);
+    // Sprue Well
+    m.addFrustumY(-30.0, 0, -11.0, 2.6, -9.0, 2.6, 24, 0, true);
+    // Primary Runner Bar
+    m.addBox(-30.2, -10.2, -1.45, -21.8, -8.0, 1.45, 0);
+    // Curved Distribution Ring Runner (bottom drag level)
+    m.addRingArc(21.4, 24.0, -10.2, -8.0, Math.PI * 0.62, Math.PI * 1.38, 28, 0);
+    // 3 Bottom Ingates entering lower rim flange smoothly
+    m.addRadialBar(Math.PI, 17.8, 22.0, 2.8, -9.6, -6.5, 0);
+    m.addRadialBar(Math.PI * 0.68, 17.8, 22.0, 2.8, -9.6, -6.5, 0);
+    m.addRadialBar(Math.PI * 1.32, 17.8, 22.0, 2.8, -9.6, -6.5, 0);
+
+    return m;
+  }
+
+  function buildMoldGeometry() {
+    const m = createMeshBuilder();
+    // Drag box (y: -13.5..0.0) & Cope box (y: 0.0..+13.0)
+    m.addBox(-36.5, -13.5, -26.5, 25.5, -0.08, 26.5, 6);
+    m.addBox(-36.5,  0.08, -26.5, 25.5, 13.0,  26.5, 6);
+    return m;
+  }
+
+  function buildCoreGeometry() {
+    const m = createMeshBuilder();
+    // Central cylindrical sand core passing through hub bore + riser bore
+    m.addFrustumY(0, 0, -13.2, 2.84, 14.4, 2.84, 32, 7, true);
+    return m;
+  }
+
+  // Line segments for flask / parting line wireframe
+  function buildFlaskLines() {
+    const pts = [];
+    const boxEdges = (x0, y0, z0, x1, y1, z1) => {
+      const c = [
+        [x0,y0,z0],[x1,y0,z0],[x1,y0,z1],[x0,y0,z1],
+        [x0,y1,z0],[x1,y1,z0],[x1,y1,z1],[x0,y1,z1]
+      ];
+      const e = [[0,1],[1,2],[2,3],[3,0],[4,5],[5,6],[6,7],[7,4],[0,4],[1,5],[2,6],[3,7]];
+      for (const [i,j] of e) pts.push(...c[i], ...c[j]);
+    };
+    boxEdges(-36.5, -13.5, -26.5, 25.5, 0.0, 26.5);
+    boxEdges(-36.5,   0.0, -26.5, 25.5, 13.0, 26.5);
+    return new Float32Array(pts);
+  }
+
+  // =========================================================================
+  // 4. WEBGL 1.0 RENDERER (Z-buffered, Solid Cutaway, Thermal Color Shader)
+  // =========================================================================
+  const glCanvas = document.getElementById('glCanvas');
+  const hudCanvas = document.getElementById('hudCanvas');
+  const hudCtx = hudCanvas.getContext('2d');
+  const gl = glCanvas.getContext('webgl', { antialias: true, alpha: false, preserveDrawingBuffer: false });
+
+  if (!gl) {
+    document.getElementById('viewport').innerHTML =
+      '<div class="gl-err">Browser tidak mendukung WebGL. Mohon aktifkan akselerasi hardware atau gunakan Chrome/Edge terbaru.</div>';
+    return;
+  }
+
+  const VS = `
+    attribute vec3 aPos;
+    attribute vec3 aNrm;
+    attribute float aZone;
+    uniform mat4 uMVP;
+    varying vec3 vWorld;
+    varying vec3 vNrm;
+    varying float vZone;
+    void main() {
+      vWorld = aPos;
+      vNrm = aNrm;
+      vZone = aZone;
+      gl_Position = uMVP * vec4(aPos, 1.0);
+    }
+  `;
+
+  const FS = `
+    precision mediump float;
+    varying vec3 vWorld;
+    varying vec3 vNrm;
+    varying float vZone;
+
+    uniform vec3 uCamPos;
+    uniform float uClipOn;
+    uniform float uClipZ;
+    uniform float uMode;       // 0=casting, 1=mold, 2=core, 3=lines, 4=particles
+    uniform float uAlpha;
+    uniform float uFillY;      // current molten metal elevation inside wheel cavity
+    uniform float uFillProg;   // 0..1 overall fill fraction
+    uniform float uTliq;
+    uniform float uTsol;
+    uniform float uTemps[6];   // gate, flange, rim, spoke, hub, riser
+    uniform float uHotspot;    // 0..1 hub shrinkage highlight strength
+    uniform float uShowHot;    // 0 or 1
+    uniform float uTurb;       // 0..1 turbulence shimmer during fill
+    uniform float uTime;
+
+    vec3 tempToColor(float T) {
+      float t = clamp((T - 180.0) / 590.0, 0.0, 1.0);
+      vec3 c0 = vec3(0.42, 0.47, 0.54); // cool cast aluminum gray
+      vec3 c1 = vec3(0.38, 0.25, 0.48); // warm solid violet
+      vec3 c2 = vec3(0.58, 0.12, 0.26); // hot solid crimson
+      vec3 c3 = vec3(0.88, 0.24, 0.11); // mushy red-orange
+      vec3 c4 = vec3(0.98, 0.52, 0.08); // liquid orange
+      vec3 c5 = vec3(0.99, 0.84, 0.15); // bright yellow
+      vec3 c6 = vec3(1.00, 0.98, 0.82); // white hot
+      if (t < 0.18) return mix(c0, c1, t / 0.18);
+      if (t < 0.36) return mix(c1, c2, (t - 0.18) / 0.18);
+      if (t < 0.54) return mix(c2, c3, (t - 0.36) / 0.18);
+      if (t < 0.72) return mix(c3, c4, (t - 0.54) / 0.18);
+      if (t < 0.88) return mix(c4, c5, (t - 0.72) / 0.16);
+      return mix(c5, c6, (t - 0.88) / 0.12);
+    }
+
+    float getZoneTemp(float z) {
+      if (z < 0.5) return uTemps[0];
+      if (z < 1.5) return uTemps[1];
+      if (z < 2.5) return uTemps[2];
+      if (z < 3.5) return uTemps[3];
+      if (z < 4.5) return uTemps[4];
+      return uTemps[5];
+    }
+
+    void main() {
+      if (uMode > 2.5 && uMode < 3.5) {
+        // Wireframe flask lines
+        if (uClipOn > 0.5 && vWorld.z > uClipZ + 0.05) discard;
+        gl_FragColor = vec4(0.45, 0.62, 0.82, 0.45);
+        return;
+      }
+      if (uMode > 3.5) {
+        // Particles
+        gl_FragColor = vec4(1.0, 0.78, 0.25, uAlpha);
+        return;
+      }
+
+      if (uClipOn > 0.5 && vWorld.z > uClipZ) discard;
+
+      vec3 N = normalize(gl_FrontFacing ? vNrm : -vNrm);
+      vec3 V = normalize(uCamPos - vWorld);
+      vec3 L1 = normalize(vec3(0.55, 0.85, 0.65));
+      vec3 L2 = normalize(vec3(-0.7, 0.3, -0.5));
+      float diff1 = max(dot(N, L1), 0.0);
+      float diff2 = max(dot(N, L2), 0.0);
+      float spec = pow(max(dot(reflect(-L1, N), V), 0.0), 34.0);
+
+      if (uMode > 0.5 && uMode < 1.5) {
+        // Green Sand Mold with subtle procedural grain
+        float grain = fract(sin(dot(floor(vWorld.xy * 4.0 + vWorld.z * 2.5), vec2(12.9898, 78.233))) * 43758.5453);
+        vec3 base = vec3(0.32, 0.34, 0.29) + (grain - 0.5) * 0.055;
+        vec3 col = base * (0.45 + 0.50 * diff1 + 0.22 * diff2);
+        if (!gl_FrontFacing) col = vec3(0.24, 0.26, 0.22);
+        gl_FragColor = vec4(col, uAlpha);
+        return;
+      }
+
+      if (uMode > 1.5 && uMode < 2.5) {
+        // Sand Core (warm tan/ochre resin-bonded sand)
+        float grain = fract(sin(dot(floor(vWorld * 5.0), vec3(12.9898, 78.233, 37.719))) * 43758.5453);
+        vec3 base = vec3(0.62, 0.49, 0.34) + (grain - 0.5) * 0.06;
+        vec3 col = base * (0.48 + 0.48 * diff1 + 0.20 * diff2);
+        if (!gl_FrontFacing) col = vec3(0.42, 0.33, 0.22);
+        gl_FragColor = vec4(col, uAlpha);
+        return;
+      }
+
+      // Casting Metal (filling visibility + temperature field)
+      if (uFillProg < 0.999) {
+        if (vZone < 0.5) {
+          // Gating fills right away from top of basin down into runner
+          float gFrac = clamp(uFillProg * 5.5, 0.0, 1.0);
+          float cutY = 17.6 - gFrac * 29.0;
+          if (vWorld.x < -25.0 && vWorld.y < cutY) discard;
+          if (vWorld.x >= -25.0 && uFillProg < 0.14) discard;
+        } else {
+          // Wheel cavity fills from bottom to top with subtle turbulence wave
+          float wave = 0.0;
+          if (uFillProg > 0.12) {
+            wave = uTurb * 0.85 * sin(vWorld.x * 0.7 + uTime * 9.0) * cos(vWorld.z * 0.7 - uTime * 7.5);
+          }
+          if (vWorld.y > uFillY + wave) discard;
+        }
+      }
+
+      // Spatial temperature gradient across wheel for smooth thermal contours
+      float T = getZoneTemp(vZone);
+      float r = length(vWorld.xz);
+      if (vZone > 0.5 && vZone < 4.5) {
+        // Blend slightly with neighboring temperatures radially for natural transition
+        if (r > 5.0 && r < 17.0) {
+          float u = (r - 5.0) / 12.0;
+          T = mix(uTemps[4], uTemps[2], u);
+          if (vZone > 2.5 && vZone < 3.5) T = mix(T, uTemps[3], 0.65);
+        }
+      }
+      // Subtle surface cooling near outer edges & top
+      T -= 6.0 * smoothstep(16.0, 20.0, r) + 4.0 * smoothstep(4.0, 13.5, vWorld.y);
+
+      vec3 base = tempToColor(T);
+
+      // Liquid metal sheen vs solid aluminum metallic shading
+      float liqFrac = clamp((T - uTsol) / max(1.0, uTliq - uTsol), 0.0, 1.0);
+      float emissive = 0.35 + 0.52 * liqFrac;
+      vec3 lit = base * (emissive + (1.0 - emissive * 0.55) * (0.45 + 0.55 * diff1 + 0.25 * diff2));
+      lit += vec3(1.0, 0.95, 0.85) * spec * (0.28 + 0.35 * liqFrac);
+
+      // Cutaway interior face styling so wall thickness reads crystal clear
+      if (!gl_FrontFacing) {
+        lit = mix(base * 0.92, vec3(0.95, 0.75, 0.6), 0.08);
+      }
+
+      // Shrinkage hot-spot warning pulse inside thick hub zone
+      if (uShowHot > 0.5 && uHotspot > 0.25 && vZone > 3.5 && vZone < 4.5) {
+        float dCenter = length(vec2(r - 4.5, vWorld.y + 1.2));
+        float spot = exp(-dCenter * dCenter / 5.5) * uHotspot;
+        float pulse = 0.65 + 0.35 * sin(uTime * 5.0);
+        lit = mix(lit, vec3(1.0, 0.08, 0.58), clamp(spot * 0.85 * pulse, 0.0, 0.85));
+      }
+
+      gl_FragColor = vec4(lit, 1.0);
+    }
+  `;
+
+  function compileShader(type, src) {
+    const sh = gl.createShader(type);
+    gl.shaderSource(sh, src);
+    gl.compileShader(sh);
+    if (!gl.getShaderParameter(sh, gl.COMPILE_STATUS)) {
+      const msg = gl.getShaderInfoLog(sh);
+      console.error('Shader compile error:', msg);
+      showGlError('Shader error: ' + msg);
+      return null;
+    }
+    return sh;
+  }
+
+  function showGlError(msg) {
+    const errDiv = document.createElement('div');
+    errDiv.className = 'gl-err';
+    errDiv.style.background = 'rgba(11,16,25,0.92)';
+    errDiv.style.zIndex = '20';
+    errDiv.textContent = msg;
+    document.getElementById('viewport').appendChild(errDiv);
+  }
+
+  const prog = gl.createProgram();
+  const vsSh = compileShader(gl.VERTEX_SHADER, VS);
+  const fsSh = compileShader(gl.FRAGMENT_SHADER, FS);
+  if (vsSh) gl.attachShader(prog, vsSh);
+  if (fsSh) gl.attachShader(prog, fsSh);
+  gl.linkProgram(prog);
+  if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) {
+    const msg = gl.getProgramInfoLog(prog);
+    console.error('Program link error:', msg);
+    showGlError('WebGL Link error: ' + msg);
+  }
+  gl.useProgram(prog);
+  const tempsArr = new Float32Array(6);
+
+  const loc = {
+    aPos: gl.getAttribLocation(prog, 'aPos'),
+    aNrm: gl.getAttribLocation(prog, 'aNrm'),
+    aZone: gl.getAttribLocation(prog, 'aZone'),
+    uMVP: gl.getUniformLocation(prog, 'uMVP'),
+    uCamPos: gl.getUniformLocation(prog, 'uCamPos'),
+    uClipOn: gl.getUniformLocation(prog, 'uClipOn'),
+    uClipZ: gl.getUniformLocation(prog, 'uClipZ'),
+    uMode: gl.getUniformLocation(prog, 'uMode'),
+    uAlpha: gl.getUniformLocation(prog, 'uAlpha'),
+    uFillY: gl.getUniformLocation(prog, 'uFillY'),
+    uFillProg: gl.getUniformLocation(prog, 'uFillProg'),
+    uTliq: gl.getUniformLocation(prog, 'uTliq'),
+    uTsol: gl.getUniformLocation(prog, 'uTsol'),
+    uTemps: gl.getUniformLocation(prog, 'uTemps'),
+    uHotspot: gl.getUniformLocation(prog, 'uHotspot'),
+    uShowHot: gl.getUniformLocation(prog, 'uShowHot'),
+    uTurb: gl.getUniformLocation(prog, 'uTurb'),
+    uTime: gl.getUniformLocation(prog, 'uTime')
+  };
+
+  function makeBuffers(mesh) {
+    const pBuf = gl.createBuffer();
+    gl.bindBuffer(gl.ARRAY_BUFFER, pBuf);
+    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(mesh.pos), gl.STATIC_DRAW);
+    const nBuf = gl.createBuffer();
+    gl.bindBuffer(gl.ARRAY_BUFFER, nBuf);
+    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(mesh.nrm), gl.STATIC_DRAW);
+    const zBuf = gl.createBuffer();
+    gl.bindBuffer(gl.ARRAY_BUFFER, zBuf);
+    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(mesh.zoneId), gl.STATIC_DRAW);
+    return { pBuf, nBuf, zBuf, count: mesh.pos.length / 3 };
+  }
+
+  function bindMesh(buf) {
+    gl.bindBuffer(gl.ARRAY_BUFFER, buf.pBuf);
+    gl.enableVertexAttribArray(loc.aPos);
+    gl.vertexAttribPointer(loc.aPos, 3, gl.FLOAT, false, 0, 0);
+
+    gl.bindBuffer(gl.ARRAY_BUFFER, buf.nBuf);
+    gl.enableVertexAttribArray(loc.aNrm);
+    gl.vertexAttribPointer(loc.aNrm, 3, gl.FLOAT, false, 0, 0);
+
+    gl.bindBuffer(gl.ARRAY_BUFFER, buf.zBuf);
+    gl.enableVertexAttribArray(loc.aZone);
+    gl.vertexAttribPointer(loc.aZone, 1, gl.FLOAT, false, 0, 0);
+  }
+
+  let castBuf = makeBuffers(buildCastingGeometry(state.riserRatio));
+  const moldBuf = makeBuffers(buildMoldGeometry());
+  const coreBuf = makeBuffers(buildCoreGeometry());
+
+  const lineArr = buildFlaskLines();
+  const lineBuf = gl.createBuffer();
+  gl.bindBuffer(gl.ARRAY_BUFFER, lineBuf);
+  gl.bufferData(gl.ARRAY_BUFFER, lineArr, gl.STATIC_DRAW);
+  const lineCount = lineArr.length / 3;
+
+  function rebuildCastingMesh() {
+    gl.deleteBuffer(castBuf.pBuf);
+    gl.deleteBuffer(castBuf.nBuf);
+    gl.deleteBuffer(castBuf.zBuf);
+    castBuf = makeBuffers(buildCastingGeometry(state.riserRatio));
+  }
+
+  // =========================================================================
+  // 5. MATRIX MATH & ORBIT CAMERA
+  // =========================================================================
+  const cam = {
+    yaw: 0.62, pitch: 0.42, dist: 106,
+    target: [-4.5, 0.5, 0],
+    dragging: false, lx: 0, ly: 0
+  };
+
+  function mat4Mul(a, b) {
+    const o = new Float32Array(16);
+    for (let i = 0; i < 4; i++) {
+      for (let j = 0; j < 4; j++) {
+        o[j*4+i] = a[i]*b[j*4] + a[i+4]*b[j*4+1] + a[i+8]*b[j*4+2] + a[i+12]*b[j*4+3];
+      }
+    }
+    return o;
+  }
+  function perspective(fov, aspect, n, f) {
+    const t = 1 / Math.tan(fov / 2), nf = 1 / (n - f);
+    return new Float32Array([
+      t/aspect, 0, 0, 0,
+      0, t, 0, 0,
+      0, 0, (f+n)*nf, -1,
+      0, 0, 2*f*n*nf, 0
+    ]);
+  }
+  function lookAt(eye, tgt, up) {
+    let zx=eye[0]-tgt[0], zy=eye[1]-tgt[1], zz=eye[2]-tgt[2];
+    let zl=Math.hypot(zx,zy,zz)||1; zx/=zl; zy/=zl; zz/=zl;
+    let xx=up[1]*zz-up[2]*zy, xy=up[2]*zx-up[0]*zz, xz=up[0]*zy-up[1]*zx;
+    let xl=Math.hypot(xx,xy,xz)||1; xx/=xl; xy/=xl; xz/=xl;
+    let yx=zy*xz-zz*xy, yy=zz*xx-zx*xz, yz=zx*xy-zy*xx;
+    return new Float32Array([
+      xx, yx, zx, 0,
+      xy, yy, zy, 0,
+      xz, yz, zz, 0,
+      -(xx*eye[0]+xy*eye[1]+xz*eye[2]),
+      -(yx*eye[0]+yy*eye[1]+yz*eye[2]),
+      -(zx*eye[0]+zy*eye[1]+zz*eye[2]),
+      1
+    ]);
+  }
+  function getCamEye() {
+    const cp = Math.cos(cam.pitch), sp = Math.sin(cam.pitch);
+    const cy = Math.cos(cam.yaw), sy = Math.sin(cam.yaw);
+    return [
+      cam.target[0] + cam.dist * cp * sy,
+      cam.target[1] + cam.dist * sp,
+      cam.target[2] + cam.dist * cp * cy
+    ];
+  }
+  function project(p, mvp, w, h) {
+    const x = mvp[0]*p[0] + mvp[4]*p[1] + mvp[8]*p[2] + mvp[12];
+    const y = mvp[1]*p[0] + mvp[5]*p[1] + mvp[9]*p[2] + mvp[13];
+    const z = mvp[2]*p[0] + mvp[6]*p[1] + mvp[10]*p[2] + mvp[14];
+    const wv = mvp[3]*p[0] + mvp[7]*p[1] + mvp[11]*p[2] + mvp[15];
+    if (wv <= 0.1) return null;
+    return [(x/wv * 0.5 + 0.5) * w, (1 - (y/wv * 0.5 + 0.5)) * h, z/wv];
+  }
+
+  // Orbit controls
+  const vp = document.getElementById('viewport');
+  vp.addEventListener('pointerdown', e => {
+    if (e.target.closest('button, input, select, .cam-bar, .legend-bar')) return;
+    cam.dragging = true; cam.lx = e.clientX; cam.ly = e.clientY;
+    vp.setPointerCapture(e.pointerId);
+  });
+  vp.addEventListener('pointermove', e => {
+    if (!cam.dragging) return;
+    const dx = e.clientX - cam.lx, dy = e.clientY - cam.ly;
+    cam.lx = e.clientX; cam.ly = e.clientY;
+    cam.yaw -= dx * 0.008;
+    cam.pitch = Math.max(-1.42, Math.min(1.42, cam.pitch + dy * 0.008));
+  });
+  vp.addEventListener('pointerup', () => { cam.dragging = false; });
+  vp.addEventListener('wheel', e => {
+    e.preventDefault();
+    cam.dist = Math.max(36, Math.min(155, cam.dist + e.deltaY * 0.06));
+  }, { passive: false });
+
+  document.querySelectorAll('.cam-bar button').forEach(btn => {
+    btn.addEventListener('click', () => {
+      document.querySelectorAll('.cam-bar button').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      const k = btn.dataset.cam;
+      if (k === 'iso' || k === 'reset') { cam.yaw = 0.62; cam.pitch = 0.42; cam.dist = 106; cam.target = [-4.5, 0.5, 0]; }
+      else if (k === 'top') { cam.yaw = 0.0; cam.pitch = 1.38; cam.dist = 116; cam.target = [-4.5, 0, 0]; }
+      else if (k === 'front') { cam.yaw = 0.0; cam.pitch = 0.06; cam.dist = 108; cam.target = [-4.5, 0.5, 0]; }
+      else if (k === 'cut') {
+        cam.yaw = 0.08; cam.pitch = 0.16; cam.dist = 84; cam.target = [-3.5, 0.5, 0];
+        setViewMode('cut');
+      }
+    });
+  });
+
+  // =========================================================================
+  // 6. 2D HUD OVERLAY (Labels, Thermocouples, Pour Stream & Flow Particles)
+  // =========================================================================
+  const LABELS = [
+    { pos: [-30, 18.2, 0],  txt: 'Pouring Basin' },
+    { pos: [-30,  4.0, 0],  txt: 'Sprue (Tirus)' },
+    { pos: [-25, -9.2, 1.5],txt: 'Runner & Ingate' },
+    { pos: [  0, 13.8, 0],  txt: 'Hub Riser' },
+    { pos: [ 19, 14.5, 0],  txt: 'Vent Gas' },
+    { pos: [ 19,  0.5, 11], txt: 'Rim / Barrel' },
+    { pos: [  9,  0.2, 6.5],txt: 'Spoke (Palang)' }
+  ];
+
+  const TCS = [
+    { pos: [  4.6, -1.5, 0.0], id: 'T1', key: 'hub',    col: '#ef4444' },
+    { pos: [ 11.4, -0.2, 2.0], id: 'T2', key: 'spoke',  col: '#f59e0b' },
+    { pos: [ 17.5,  0.0, 0.0], id: 'T3', key: 'rim',    col: '#38bdf8' },
+    { pos: [ -4.6,  8.5, 0.0], id: 'T4', key: 'riser',  col: '#c084fc' },
+    { pos: [ 19.3,  6.8, 0.0], id: 'T5', key: 'flange', col: '#22c55e' }
+  ];
+
+  // Simple seeded particles along stream -> sprue -> runner -> ingate
+  const particles = Array.from({ length: 42 }, (_, i) => ({
+    phase: i / 42,
+    jitter: (Math.random() - 0.5) * 1.1,
+    angIdx: i % 3
+  }));
+
+  function drawHud(mvp, w, h, samp, fillProg, realTimeSec) {
+    hudCtx.clearRect(0, 0, w, h);
+
+    // 1. Pouring ladle stream & flow particles while filling
+    if (state.showParticles && fillProg > 0.001 && fillProg < 0.995) {
+      const vg = state.sim.vg;
+      const speedMul = 0.65 + vg * 1.3;
+      const turbAmp = state.sim.isTurb ? 2.1 : (state.sim.isTrans ? 0.95 : 0.25);
+
+      // Draw molten metal stream dropping from ladle above pouring basin
+      const pTop = project([-30, 29, 0], mvp, w, h);
+      const pBasin = project([-30, 14.5, 0], mvp, w, h);
+      if (pTop && pBasin) {
+        const grad = hudCtx.createLinearGradient(pTop[0], pTop[1], pBasin[0], pBasin[1]);
+        grad.addColorStop(0, 'rgba(255,248,195,0.95)');
+        grad.addColorStop(1, 'rgba(251,146,60,0.92)');
+        hudCtx.strokeStyle = grad;
+        hudCtx.lineWidth = 4.5 + vg * 3.8;
+        hudCtx.lineCap = 'round';
+        hudCtx.beginPath();
+        hudCtx.moveTo(pTop[0], pTop[1]);
+        hudCtx.lineTo(pBasin[0], pBasin[1]);
+        hudCtx.stroke();
+
+        // Ladle spout lip
+        hudCtx.fillStyle = '#334155';
+        hudCtx.strokeStyle = '#94a3b8';
+        hudCtx.lineWidth = 1.2;
+        hudCtx.beginPath();
+        hudCtx.roundRect(pTop[0] - 24, pTop[1] - 18, 42, 16, 4);
+        hudCtx.fill(); hudCtx.stroke();
+        hudCtx.fillStyle = '#f8fafc';
+        hudCtx.font = 'bold 9.5px sans-serif';
+        hudCtx.fillText('LADLE', pTop[0] - 18, pTop[1] - 7);
+      }
+
+      // Animated particles flowing down sprue -> runner -> bottom ingate -> rim rise
+      const angs = [Math.PI, Math.PI * 0.68, Math.PI * 1.32];
+      for (const pt of particles) {
+        const u = (pt.phase + realTimeSec * 0.55 * speedMul) % 1;
+        let p3;
+        if (u < 0.35) {
+          const f = u / 0.35;
+          p3 = [-30 + pt.jitter * 0.5, 16 - f * 25.2, pt.jitter * 0.5];
+        } else if (u < 0.58) {
+          const f = (u - 0.35) / 0.23;
+          p3 = [-30 + f * 7.8, -9.2 + pt.jitter * 0.3, pt.jitter * 0.4];
+        } else if (u < 0.80) {
+          const f = (u - 0.58) / 0.22;
+          const a = Math.PI + (angs[pt.angIdx] - Math.PI) * f;
+          const r = 22.7 - Math.max(0, (f - 0.65) * 14);
+          p3 = [r * Math.cos(a), -9.0 + f * 2.0, r * Math.sin(a)];
+        } else {
+          const f = (u - 0.80) / 0.20;
+          const a = angs[pt.angIdx] + Math.sin(realTimeSec * 6 + pt.phase * 20) * 0.08 * turbAmp;
+          const yTop = -7.5 + fillProg * 15.0;
+          p3 = [(17.5 + pt.jitter * 0.4 * turbAmp) * Math.cos(a), -6.5 + f * Math.max(1, yTop + 6.5), (17.5 + pt.jitter * 0.4 * turbAmp) * Math.sin(a)];
+        }
+        const s2 = project(p3, mvp, w, h);
+        if (!s2) continue;
+        hudCtx.fillStyle = state.sim.isTurb && u > 0.72 ? 'rgba(254,202,202,0.92)' : 'rgba(254,240,138,0.9)';
+        hudCtx.beginPath();
+        hudCtx.arc(s2[0], s2[1], 2.2 + vg * 1.4, 0, Math.PI * 2);
+        hudCtx.fill();
+      }
+    }
+
+    // 2. Thermocouple markers (T1-T5)
+    if (state.showTC) {
+      for (const tc of TCS) {
+        if (state.viewMode === 'cut' && tc.pos[2] > state.clipZ + 2.5) continue;
+        const p2 = project(tc.pos, mvp, w, h);
+        if (!p2) continue;
+        hudCtx.fillStyle = tc.col;
+        hudCtx.strokeStyle = '#0b1019';
+        hudCtx.lineWidth = 2;
+        hudCtx.beginPath();
+        hudCtx.arc(p2[0], p2[1], 5, 0, Math.PI * 2);
+        hudCtx.fill(); hudCtx.stroke();
+
+        const tempStr = `${tc.id} ${Math.round(samp[tc.key])}°`;
+        hudCtx.font = 'bold 10px ui-monospace, monospace';
+        const tw = hudCtx.measureText(tempStr).width + 8;
+        hudCtx.fillStyle = 'rgba(11,16,25,0.84)';
+        hudCtx.strokeStyle = tc.col;
+        hudCtx.lineWidth = 1;
+        hudCtx.beginPath();
+        hudCtx.roundRect(p2[0] + 7, p2[1] - 9, tw, 16, 4);
+        hudCtx.fill(); hudCtx.stroke();
+        hudCtx.fillStyle = '#f8fafc';
+        hudCtx.fillText(tempStr, p2[0] + 11, p2[1] + 2.5);
+      }
+    }
+
+    // 3. Component labels
+    if (state.showLabels) {
+      hudCtx.font = '600 10px sans-serif';
+      for (const lb of LABELS) {
+        const p2 = project(lb.pos, mvp, w, h);
+        if (!p2) continue;
+        const tw = hudCtx.measureText(lb.txt).width + 10;
+        hudCtx.fillStyle = 'rgba(11,16,25,0.68)';
+        hudCtx.strokeStyle = 'rgba(148,163,184,0.35)';
+        hudCtx.lineWidth = 0.8;
+        hudCtx.beginPath();
+        hudCtx.roundRect(p2[0] - tw/2, p2[1] - 10, tw, 16, 4);
+        hudCtx.fill(); hudCtx.stroke();
+        hudCtx.fillStyle = '#e2e8f0';
+        hudCtx.textAlign = 'center';
+        hudCtx.fillText(lb.txt, p2[0], p2[1] + 1.5);
+      }
+      hudCtx.textAlign = 'left';
+    }
+  }
+
+  // =========================================================================
+  // 7. COOLING CURVE CHART (Canvas 2D)
+  // =========================================================================
+  const curveCanvas = document.getElementById('curveCanvas');
+  const cCtx = curveCanvas.getContext('2d');
+
+  function drawCoolingCurve() {
+    const dpr = window.devicePixelRatio || 1;
+    const rect = curveCanvas.getBoundingClientRect();
+    if (rect.width < 10 || rect.height < 10) return;
+    if (curveCanvas.width !== Math.round(rect.width * dpr) || curveCanvas.height !== Math.round(rect.height * dpr)) {
+      curveCanvas.width = Math.round(rect.width * dpr);
+      curveCanvas.height = Math.round(rect.height * dpr);
+    }
+    const W = curveCanvas.width, H = curveCanvas.height;
+    cCtx.save();
+    cCtx.scale(dpr, dpr);
+    const w = rect.width, h = rect.height;
+    cCtx.clearRect(0, 0, w, h);
+
+    const padL = 48, padR = 16, padT = 18, padB = 24;
+    const pw = w - padL - padR, ph = h - padT - padB;
+    const sim = state.sim;
+    const al = sim.al;
+    const tMax = sim.tEnd;
+    const Tmin = 100, Tmax = Math.max(800, state.Tpour + 30);
+
+    const xOf = t => padL + (t / tMax) * pw;
+    const yOf = T => padT + (1 - (T - Tmin) / (Tmax - Tmin)) * ph;
+
+    // Grid
+    cCtx.strokeStyle = 'rgba(148,163,184,0.12)';
+    cCtx.lineWidth = 1;
+    cCtx.font = '9.5px ui-monospace, monospace';
+    cCtx.fillStyle = '#93a4bd';
+    for (let T = 200; T <= 800; T += 150) {
+      const y = yOf(T);
+      if (y < padT - 2 || y > padT + ph + 2) continue;
+      cCtx.beginPath(); cCtx.moveTo(padL, y); cCtx.lineTo(w - padR, y); cCtx.stroke();
+      cCtx.fillText(T + '°', 8, y + 3);
+    }
+    for (let i = 0; i <= 5; i++) {
+      const t = (i / 5) * tMax;
+      const x = xOf(t);
+      cCtx.beginPath(); cCtx.moveTo(x, padT); cCtx.lineTo(x, padT + ph); cCtx.stroke();
+      cCtx.fillText(Math.round(t) + 's', x - 10, h - 7);
+    }
+
+    // Mushy zone band (Tsol..Tliq)
+    cCtx.fillStyle = 'rgba(249,115,22,0.08)';
+    cCtx.fillRect(padL, yOf(al.Tliq), pw, yOf(al.Tsol) - yOf(al.Tliq));
+    cCtx.setLineDash([4, 3]);
+    cCtx.strokeStyle = 'rgba(250,204,21,0.5)';
+    cCtx.beginPath(); cCtx.moveTo(padL, yOf(al.Tliq)); cCtx.lineTo(w - padR, yOf(al.Tliq)); cCtx.stroke();
+    cCtx.strokeStyle = 'rgba(148,163,184,0.45)';
+    cCtx.beginPath(); cCtx.moveTo(padL, yOf(al.Tsol)); cCtx.lineTo(w - padR, yOf(al.Tsol)); cCtx.stroke();
+    cCtx.setLineDash([]);
+    cCtx.fillStyle = 'rgba(250,204,21,0.8)';
+    cCtx.fillText(`Tliq ${al.Tliq}°C`, w - padR - 62, yOf(al.Tliq) - 3);
+    cCtx.fillStyle = 'rgba(203,213,225,0.7)';
+    cCtx.fillText(`Tsol ${al.Tsol}°C`, w - padR - 62, yOf(al.Tsol) + 10);
+
+    // Title
+    cCtx.fillStyle = '#cbd5e1';
+    cCtx.font = 'bold 10.5px sans-serif';
+    cCtx.fillText('Kurva Pendinginan Termokopel — Suhu (°C) vs Waktu (s)  [Plateau = Pelepasan Panas Laten]', padL, 12);
+
+    // Plot curves
+    const series = [
+      { key: 'flange', col: '#22c55e' },
+      { key: 'rim',    col: '#38bdf8' },
+      { key: 'spoke',  col: '#f59e0b' },
+      { key: 'hub',    col: '#ef4444' },
+      { key: 'riser',  col: '#c084fc' }
+    ];
+    for (const sr of series) {
+      cCtx.strokeStyle = sr.col;
+      cCtx.lineWidth = sr.key === 'hub' ? 2.1 : 1.5;
+      cCtx.beginPath();
+      sim.history.forEach((pt, idx) => {
+        const x = xOf(pt.t), y = yOf(Math.max(Tmin, pt[sr.key]));
+        if (idx === 0) cCtx.moveTo(x, y); else cCtx.lineTo(x, y);
+      });
+      cCtx.stroke();
+    }
+
+    // Current time marker line
+    const cx = xOf(state.simTime);
+    cCtx.strokeStyle = '#ffffff';
+    cCtx.lineWidth = 1.4;
+    cCtx.beginPath(); cCtx.moveTo(cx, padT); cCtx.lineTo(cx, padT + ph); cCtx.stroke();
+
+    const samp = sampleSimAt(state.simTime);
+    for (const sr of series) {
+      cCtx.fillStyle = sr.col;
+      cCtx.beginPath();
+      cCtx.arc(cx, yOf(Math.max(Tmin, samp[sr.key])), 3.2, 0, Math.PI * 2);
+      cCtx.fill();
+    }
+
+    cCtx.restore();
+  }
+
+  // Click curve to scrub time!
+  curveCanvas.addEventListener('pointerdown', e => {
+    const rect = curveCanvas.getBoundingClientRect();
+    const padL = 48, padR = 16;
+    const u = Math.max(0, Math.min(1, (e.clientX - rect.left - padL) / (rect.width - padL - padR)));
+    state.simTime = u * state.sim.tEnd;
+    syncTimeUI();
+    drawCoolingCurve();
+  });
+
+  // =========================================================================
+  // 8. UI BINDING & UPDATES
+  // =========================================================================
+  function setViewMode(mode) {
+    state.viewMode = mode;
+    document.getElementById('mTrans').classList.toggle('active', mode === 'trans');
+    document.getElementById('mCut').classList.toggle('active', mode === 'cut');
+    document.getElementById('mCavity').classList.toggle('active', mode === 'cavity');
+    document.getElementById('clipCtrl').style.display = mode === 'cut' ? 'block' : 'none';
+  }
+
+  function updateLegendUI() {
+    const al = state.sim.al;
+    const topT = Math.max(760, state.Tpour);
+    document.getElementById('legendLabels').innerHTML =
+      `<span>${topT}</span><span>${al.Tliq}</span><span>${al.Tsol}</span><span>380</span><span>180</span>`;
+  }
+
+  function updateAnalysisUI() {
+    const s = state.sim;
+    document.getElementById('hintSuperheat').innerHTML =
+      `Superheat: <b>+${s.superheat.toFixed(0)} °C</b> di atas T<sub>liq</sub> (${s.al.Tliq}°C)`;
+    document.getElementById('hintVel').innerHTML =
+      `Batas kritis laminar ${s.al.name} ≈ <b>${s.al.vCrit.toFixed(2)} m/s</b>`;
+    document.getElementById('kTfill').textContent = `${s.tFill.toFixed(2)} s`;
+    document.getElementById('kQ').textContent = `${s.Q_Ls.toFixed(2)} L/s`;
+    document.getElementById('kRe').textContent = Math.round(s.Re).toLocaleString('id-ID');
+    document.getElementById('kReSub').textContent = s.Re > 12000 ? 'Turbulen Tinggi' : (s.Re > 8500 ? 'Transisi' : 'Terkendali');
+    document.getElementById('kFr').textContent = s.Fr.toFixed(2);
+    document.getElementById('kFrSub').textContent = s.Fr > 1.2 ? 'Percikan Kuat' : 'Aliran Stabil';
+    document.getElementById('kCm').textContent = s.Cm_cm2.toFixed(1);
+
+    // Table
+    const rows = ['flange', 'rim', 'spoke', 'hub', 'riser'];
+    const tbody = document.getElementById('zoneTable');
+    tbody.innerHTML = rows.map(k => {
+      const z = s.zones[k];
+      return `<tr>
+        <td>${z.label}</td>
+        <td>${z.M.toFixed(2)}</td>
+        <td>${z.ts.toFixed(0)}</td>
+        <td>${z.dTdt.toFixed(2)}</td>
+        <td>${z.sdas.toFixed(1)} µm</td>
+      </tr>`;
+    }).join('');
+
+    // Diagnostics
+    document.getElementById('diagList').innerHTML = s.diags.map(d =>
+      `<div class="diag ${d.level === 'ok' ? '' : d.level}">${d.text}</div>`
+    ).join('');
+
+    // Score
+    const sv = document.getElementById('scoreVal');
+    sv.textContent = s.score;
+    sv.style.color = s.score >= 80 ? 'var(--ok)' : (s.score >= 58 ? 'var(--warn)' : 'var(--bad)');
+    document.getElementById('scoreLabel').textContent =
+      s.score >= 85 ? 'Sangat Baik' : s.score >= 70 ? 'Baik' : s.score >= 50 ? 'Perlu Optimasi' : 'Risiko Cacat Tinggi';
+
+    // Timeline marks
+    document.getElementById('markFill').textContent = `Isi: ${s.tFill.toFixed(1)}s`;
+    document.getElementById('markRim').textContent = `Rim Beku: ${(s.zones.rim.tS).toFixed(0)}s`;
+    document.getElementById('markEnd').textContent = `${s.tEnd} s`;
+  }
+
+  function syncTimeUI() {
+    const s = state.sim;
+    document.getElementById('timeRead').textContent =
+      s.tFill >= state.simTime ? `${state.simTime.toFixed(2)} s` : `${state.simTime.toFixed(1)} s`;
+    document.getElementById('slTime').value = Math.round((state.simTime / s.tEnd) * 1000);
+
+    const pText = document.getElementById('phaseText');
+    const pDot = document.getElementById('phaseDot');
+    if (state.simTime <= 0.05) {
+      pText.textContent = 'Siap Penuangan'; pDot.style.background = '#94a3b8';
+    } else if (state.simTime < s.tFill) {
+      const pct = Math.round((state.simTime / s.tFill) * 100);
+      pText.textContent = `Penuangan (Mold Filling ${pct}%)`; pDot.style.background = '#facc15';
+    } else if (state.simTime < Math.max(s.zones.hub.tS, s.zones.riser.tS)) {
+      pText.textContent = 'Solidifikasi & Pembekuan'; pDot.style.background = '#f97316';
+    } else {
+      pText.textContent = 'Pendinginan Padat (Selesai Beku)'; pDot.style.background = '#38bdf8';
+    }
+  }
+
+  // Controls wiring
+  const rerun = (rebuild = false) => {
+    if (rebuild) rebuildCastingMesh();
+    runPhysics();
+    syncTimeUI();
+  };
+  document.getElementById('selAlloy').addEventListener('change', e => { state.alloyKey = e.target.value; rerun(); });
+  document.getElementById('selMold').addEventListener('change', e => { state.moldKey = e.target.value; rerun(); });
+  document.getElementById('slTpour').addEventListener('input', e => {
+    state.Tpour = +e.target.value; document.getElementById('valTpour').textContent = state.Tpour + ' °C'; rerun();
+  });
+  document.getElementById('slVel').addEventListener('input', e => {
+    state.vGate = +e.target.value; document.getElementById('valVel').textContent = state.vGate.toFixed(2) + ' m/s'; rerun();
+  });
+  document.getElementById('slCool').addEventListener('input', e => {
+    state.kCool = +e.target.value; document.getElementById('valCool').textContent = state.kCool.toFixed(2) + '×'; rerun();
+  });
+  document.getElementById('slRiser').addEventListener('input', e => {
+    state.riserRatio = +e.target.value; document.getElementById('valRiser').textContent = state.riserRatio.toFixed(2) + '×'; rerun(true);
+  });
+  document.getElementById('slTmold').addEventListener('input', e => {
+    state.Tmold = +e.target.value; document.getElementById('valTmold').textContent = state.Tmold + ' °C'; rerun();
+  });
+  document.getElementById('slClip').addEventListener('input', e => {
+    state.clipZ = +e.target.value; document.getElementById('valClip').textContent = state.clipZ.toFixed(1) + ' cm';
+  });
+  document.getElementById('mTrans').addEventListener('click', () => setViewMode('trans'));
+  document.getElementById('mCut').addEventListener('click', () => setViewMode('cut'));
+  document.getElementById('mCavity').addEventListener('click', () => setViewMode('cavity'));
+  document.getElementById('chkLabels').addEventListener('change', e => state.showLabels = e.target.checked);
+  document.getElementById('chkTC').addEventListener('change', e => state.showTC = e.target.checked);
+  document.getElementById('chkHotspot').addEventListener('change', e => state.showHotspot = e.target.checked);
+  document.getElementById('chkPart').addEventListener('change', e => state.showParticles = e.target.checked);
+  document.getElementById('chkCore').addEventListener('change', e => state.showCore = e.target.checked);
+
+  document.getElementById('btnPlay').addEventListener('click', () => {
+    state.playing = !state.playing;
+    document.getElementById('btnPlay').textContent = state.playing ? '❚❚ Jeda' : '▶ Putar';
+    if (state.playing && state.simTime >= state.sim.tEnd) state.simTime = 0;
+  });
+  document.getElementById('btnRestart').addEventListener('click', () => {
+    state.simTime = 0; state.playing = true;
+    document.getElementById('btnPlay').textContent = '❚❚ Jeda';
+    syncTimeUI();
+  });
+  document.getElementById('selSpeed').addEventListener('change', e => state.speed = e.target.value);
+  document.getElementById('slTime').addEventListener('input', e => {
+    state.simTime = (e.target.value / 1000) * state.sim.tEnd;
+    syncTimeUI(); drawCoolingCurve();
+  });
+
+  // Export CSV for BAB IV thesis analysis
+  document.getElementById('btnExport').addEventListener('click', () => {
+    const s = state.sim;
+    const lines = [
+      `# Simulasi Sand Casting Velg ${s.al.name} - Cetakan ${s.md.name}`,
+      `# T_pour=${s.Tp} C, v_gate=${s.vg} m/s, k_cool=${state.kCool}, riser_ratio=${state.riserRatio}, T_mold=${s.Tm} C`,
+      `# t_fill=${s.tFill.toFixed(2)} s, Q=${s.Q_Ls.toFixed(3)} L/s, Re=${s.Re.toFixed(0)}, Fr=${s.Fr.toFixed(2)}, Cm=${s.Cm_cm2.toFixed(2)} s/cm2, Score=${s.score}`,
+      'waktu_s,T_flange_C,T_rim_C,T_spoke_C,T_hub_C,T_riser_C,T_gate_C,fs_hub,fs_rim'
+    ];
+    for (const r of s.history) {
+      lines.push([
+        r.t.toFixed(2), r.flange.toFixed(2), r.rim.toFixed(2),
+        r.spoke.toFixed(2), r.hub.toFixed(2), r.riser.toFixed(2),
+        r.gate.toFixed(2), r.fs_hub.toFixed(3), r.fs_rim.toFixed(3)
+      ].join(','));
+    }
+    const blob = new Blob([lines.join('\n')], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `casting_velg_${state.alloyKey}_T${state.Tpour}_v${state.vGate}.csv`;
+    a.click();
+    URL.revokeObjectURL(url);
+  });
+
+  // =========================================================================
+  // 9. MAIN ANIMATION LOOP
+  // =========================================================================
+  function resizeViewport() {
+    const dpr = Math.min(2, window.devicePixelRatio || 1);
+    const w = vp.clientWidth, h = vp.clientHeight;
+    if (glCanvas.width !== Math.round(w * dpr) || glCanvas.height !== Math.round(h * dpr)) {
+      glCanvas.width = Math.round(w * dpr);
+      glCanvas.height = Math.round(h * dpr);
+      hudCanvas.width = Math.round(w * dpr);
+      hudCanvas.height = Math.round(h * dpr);
+      hudCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    }
+    gl.viewport(0, 0, glCanvas.width, glCanvas.height);
+    drawCoolingCurve();
+  }
+  window.addEventListener('resize', resizeViewport);
+
+  runPhysics();
+  resizeViewport();
+
+  let lastTs = performance.now();
+  let curveTick = 0;
+
+  function frame(now) {
+    const dtReal = Math.min(0.05, (now - lastTs) / 1000);
+    lastTs = now;
+    const s = state.sim;
+
+    if (state.playing) {
+      let dtAdv;
+      if (state.speed === 'auto') {
+        // Slow-motion during pouring (~4.5s wall time), fast during solidification (~22s wall time)
+        dtAdv = state.simTime < s.tFill ? (s.tFill / 4.8) * dtReal : ((s.tEnd - s.tFill) / 24.0) * dtReal;
+      } else {
+        dtAdv = dtReal * Number(state.speed);
+      }
+      state.simTime += dtAdv;
+      if (state.simTime >= s.tEnd) {
+        state.simTime = s.tEnd;
+        state.playing = false;
+        document.getElementById('btnPlay').textContent = '▶ Putar';
+      }
+      syncTimeUI();
+      if (++curveTick % 2 === 0) drawCoolingCurve();
+    }
+
+    const samp = sampleSimAt(state.simTime);
+    const fillProg = Math.min(1, state.simTime / s.tFill);
+    const fillY = -7.8 + Math.max(0, (fillProg - 0.12) / 0.88) * 23.0;
+
+    // Viewport status line
+    document.getElementById('vpStatus').textContent =
+      `Fill: ${Math.round(fillProg * 100)}% | T_hub: ${Math.round(samp.hub)}°C (fs ${Math.round(samp.fs_hub*100)}%) | T_rim: ${Math.round(samp.rim)}°C`;
+
+    // Render WebGL
+    const w = vp.clientWidth, h = vp.clientHeight;
+    const aspect = w / Math.max(1, h);
+    const proj = perspective(0.68, aspect, 1.0, 400.0);
+    const eye = getCamEye();
+    const view = lookAt(eye, cam.target, [0, 1, 0]);
+    const mvp = mat4Mul(proj, view);
+
+    gl.clearColor(0.047, 0.067, 0.11, 1.0);
+    gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+    gl.enable(gl.DEPTH_TEST);
+    gl.depthMask(true);
+    gl.disable(gl.BLEND);
+    gl.disable(gl.CULL_FACE);
+
+    gl.useProgram(prog);
+    gl.uniformMatrix4fv(loc.uMVP, false, mvp);
+    gl.uniform3fv(loc.uCamPos, eye);
+    gl.uniform1f(loc.uClipOn, state.viewMode === 'cut' ? 1.0 : 0.0);
+    gl.uniform1f(loc.uClipZ, state.clipZ);
+    gl.uniform1f(loc.uFillProg, fillProg);
+    gl.uniform1f(loc.uFillY, fillY);
+    gl.uniform1f(loc.uTliq, s.al.Tliq);
+    gl.uniform1f(loc.uTsol, s.al.Tsol);
+    tempsArr[0] = samp.gate;
+    tempsArr[1] = samp.flange;
+    tempsArr[2] = samp.rim;
+    tempsArr[3] = samp.spoke;
+    tempsArr[4] = samp.hub;
+    tempsArr[5] = samp.riser;
+    gl.uniform1fv(loc.uTemps, tempsArr);
+    gl.uniform1f(loc.uHotspot, s.hubShrinkRisk * Math.min(1, fillProg * 1.4));
+    gl.uniform1f(loc.uShowHot, state.showHotspot ? 1.0 : 0.0);
+    gl.uniform1f(loc.uTurb, s.isTurb ? 1.0 : (s.isTrans ? 0.45 : 0.12));
+    gl.uniform1f(loc.uTime, now * 0.001);
+
+    // 1. Opaque casting metal
+    gl.uniform1f(loc.uMode, 0.0);
+    gl.uniform1f(loc.uAlpha, 1.0);
+    bindMesh(castBuf);
+    gl.drawArrays(gl.TRIANGLES, 0, castBuf.count);
+
+    // 2. Sand Core (solid or slightly translucent inside hub bore)
+    if (state.showCore && state.viewMode !== 'cavity') {
+      gl.uniform1f(loc.uMode, 2.0);
+      gl.uniform1f(loc.uAlpha, state.viewMode === 'cut' ? 0.92 : 0.55);
+      if (state.viewMode !== 'cut') { gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA); }
+      bindMesh(coreBuf);
+      gl.drawArrays(gl.TRIANGLES, 0, coreBuf.count);
+      gl.disable(gl.BLEND);
+    }
+
+    // 3. Flask wireframe & translucent Green Sand Mold
+    if (state.viewMode !== 'cavity') {
+      gl.enable(gl.BLEND);
+      gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
+
+      // Wireframe lines
+      gl.uniform1f(loc.uMode, 3.0);
+      gl.bindBuffer(gl.ARRAY_BUFFER, lineBuf);
+      gl.enableVertexAttribArray(loc.aPos);
+      gl.vertexAttribPointer(loc.aPos, 3, gl.FLOAT, false, 0, 0);
+      gl.disableVertexAttribArray(loc.aNrm);
+      gl.disableVertexAttribArray(loc.aZone);
+      gl.drawArrays(gl.LINES, 0, lineCount);
+
+      // Translucent mold box (depthWrite off so inner casting stays visible!)
+      gl.depthMask(false);
+      gl.uniform1f(loc.uMode, 1.0);
+      gl.uniform1f(loc.uAlpha, state.viewMode === 'cut' ? 0.24 : 0.14);
+      bindMesh(moldBuf);
+      gl.drawArrays(gl.TRIANGLES, 0, moldBuf.count);
+      gl.depthMask(true);
+      gl.disable(gl.BLEND);
+    }
+
+    // 2D Overlay
+    drawHud(mvp, w, h, samp, fillProg, now * 0.001);
+
+    requestAnimationFrame(frame);
+  }
+  requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>
