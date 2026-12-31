@@ -6,253 +6,339 @@
 <title>Simulasi 3D Sand Casting Velg Al-Mg</title>
 <style>
   :root {
-    --bg: #0b1019;
-    --panel: rgba(15, 22, 35, 0.92);
-    --panel-solid: #101827;
-    --border: rgba(148, 163, 184, 0.16);
-    --text: #e6edf7;
-    --muted: #93a4bd;
-    --accent: #f59e0b;
-    --accent2: #38bdf8;
-    --ok: #22c55e;
-    --warn: #f59e0b;
-    --bad: #ef4444;
-    --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-    --sans: "Segoe UI", system-ui, -apple-system, Roboto, sans-serif;
+    --bg: #121315;
+    --surface: #181a1d;
+    --surface-2: #202327;
+    --surface-hover: #282b30;
+    --border: #2a2d33;
+    --border-strong: #3b3f47;
+    --text: #eceef1;
+    --text-2: #b2b7c0;
+    --muted: #7c828d;
+    --accent: #f0f1f3;
+    --accent-dim: #d0d4db;
+    --ok: #3fb950;
+    --warn: #d29922;
+    --bad: #f85149;
+    --mono: ui-monospace, "SF Mono", "JetBrains Mono", Menlo, Consolas, monospace;
+    --sans: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
   }
   * { box-sizing: border-box; margin: 0; padding: 0; }
   html, body {
     width: 100%; height: 100%; overflow: hidden;
     background: var(--bg); color: var(--text);
-    font-family: var(--sans); font-size: 13px;
+    font-family: var(--sans); font-size: 12px;
+    -webkit-font-smoothing: antialiased;
+    font-variant-numeric: tabular-nums;
   }
   .app {
     display: grid;
-    grid-template-columns: 310px 1fr 330px;
-    grid-template-rows: 52px 1fr 168px;
+    grid-template-columns: 276px 1fr 296px;
+    grid-template-rows: 46px 1fr 176px;
     width: 100vw; height: 100vh;
   }
+
   /* Header */
   header {
     grid-column: 1 / -1;
     display: flex; align-items: center; justify-content: space-between;
-    padding: 0 16px;
-    background: #0d1422;
+    padding: 0 14px;
+    background: var(--surface);
     border-bottom: 1px solid var(--border);
   }
   .brand { display: flex; align-items: center; gap: 10px; }
-  .badge {
-    width: 28px; height: 28px; border-radius: 7px;
-    background: linear-gradient(135deg, #f97316, #facc15);
-    display: grid; place-items: center;
-    color: #111; font-weight: 900; font-size: 14px;
-    box-shadow: 0 0 16px rgba(249,115,22,0.35);
+  .brand-mark {
+    width: 24px; height: 24px; display: grid; place-items: center;
+    border: 1px solid var(--border-strong); border-radius: 5px;
+    background: var(--surface-2); color: var(--text);
   }
-  header h1 { font-size: 14.5px; font-weight: 700; letter-spacing: 0.2px; }
+  .brand-sep { width: 1px; height: 14px; background: var(--border-strong); margin: 0 2px; }
+  header h1 { font-size: 12.5px; font-weight: 600; letter-spacing: -0.01em; color: var(--text); }
   header .sub { font-size: 11px; color: var(--muted); }
   .hdr-actions { display: flex; align-items: center; gap: 8px; }
   .phase-pill {
-    padding: 4px 10px; border-radius: 99px; font-size: 11px; font-weight: 600;
-    border: 1px solid var(--border); background: rgba(255,255,255,0.04);
+    padding: 3px 9px; border-radius: 4px; font-size: 11px; font-weight: 500;
+    color: var(--text-2); border: 1px solid var(--border); background: var(--bg);
     display: flex; align-items: center; gap: 6px;
   }
-  .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 8px currentColor; }
+  .dot { width: 6px; height: 6px; border-radius: 50%; background: var(--muted); flex-shrink: 0; }
+
+  /* Buttons */
   button {
-    font-family: inherit; font-size: 11.5px; font-weight: 600;
-    color: var(--text); background: #192438; border: 1px solid var(--border);
-    border-radius: 6px; padding: 5px 10px; cursor: pointer;
-    transition: all 0.15s ease;
+    font-family: inherit; font-size: 11px; font-weight: 500;
+    color: var(--text-2); background: var(--surface-2);
+    border: 1px solid var(--border);
+    border-radius: 4px; padding: 5px 10px; cursor: pointer;
+    transition: background 0.12s ease, border-color 0.12s ease, color 0.12s ease;
   }
-  button:hover { background: #23324d; border-color: rgba(255,255,255,0.28); }
+  button:hover { background: var(--surface-hover); color: var(--text); border-color: var(--border-strong); }
   button.primary {
-    background: linear-gradient(135deg, #ea580c, #f59e0b);
-    color: #0b0f17; border-color: transparent;
+    background: var(--text); color: #111214; border-color: var(--text); font-weight: 600;
   }
-  button.primary:hover { filter: brightness(1.08); }
+  button.primary:hover { background: #ffffff; border-color: #ffffff; }
   button.active {
-    background: rgba(56, 189, 248, 0.2); border-color: var(--accent2); color: #bae6fd;
+    background: #f0f1f3; color: #121315; border-color: #f0f1f3; font-weight: 600;
   }
 
-  /* Side panels */
+  /* Side Inspector Panels — flat hairline sections (no nested card boxes) */
   .side-left, .side-right {
-    background: var(--panel);
+    background: var(--surface);
     overflow-y: auto;
-    padding: 12px;
-    display: flex; flex-direction: column; gap: 10px;
+    padding: 0;
+    display: flex; flex-direction: column;
   }
   .side-left { border-right: 1px solid var(--border); }
   .side-right { border-left: 1px solid var(--border); }
   .card {
-    background: rgba(255,255,255,0.025);
-    border: 1px solid var(--border);
-    border-radius: 9px;
-    padding: 10px 11px;
+    background: transparent;
+    border: none;
+    border-bottom: 1px solid var(--border);
+    border-radius: 0;
+    padding: 12px 14px;
   }
+  .card:last-child { border-bottom: none; }
   .card-title {
-    font-size: 10.5px; font-weight: 700; text-transform: uppercase;
-    letter-spacing: 0.7px; color: var(--accent2);
-    margin-bottom: 8px; display: flex; justify-content: space-between; align-items: center;
+    font-size: 9.5px; font-weight: 600; text-transform: uppercase;
+    letter-spacing: 0.08em; color: var(--muted);
+    margin-bottom: 10px; display: flex; justify-content: space-between; align-items: center;
   }
-  .ctrl { margin-bottom: 9px; }
+  .ctrl { margin-bottom: 11px; }
   .ctrl:last-child { margin-bottom: 0; }
-  .ctrl-top { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 3px; }
-  .ctrl label { font-size: 11.5px; color: #cbd5e1; }
-  .ctrl .val { font-family: var(--mono); font-size: 11.5px; font-weight: 700; color: var(--accent); }
-  .ctrl .hint { font-size: 10px; color: var(--muted); margin-top: 2px; }
+  .ctrl-top { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 5px; }
+  .ctrl label { font-size: 11px; color: var(--text-2); font-weight: 450; }
+  .ctrl .val { font-family: var(--mono); font-size: 11px; font-weight: 600; color: var(--text); }
+  .ctrl .hint { font-size: 10px; color: var(--muted); margin-top: 4px; line-height: 1.3; }
+
+  /* Hairline Sliders */
   input[type="range"] {
     -webkit-appearance: none; appearance: none;
-    width: 100%; height: 5px; border-radius: 4px;
-    background: #233044; outline: none;
+    width: 100%; height: 2px; border-radius: 2px;
+    background: #363a42; outline: none; margin: 4px 0; cursor: pointer;
   }
   input[type="range"]::-webkit-slider-thumb {
     -webkit-appearance: none; appearance: none;
-    width: 14px; height: 14px; border-radius: 50%;
-    background: var(--accent); border: 2px solid #0b1019; cursor: pointer;
-    box-shadow: 0 0 8px rgba(245,158,11,0.5);
+    width: 11px; height: 11px; border-radius: 50%;
+    background: var(--text); border: 2px solid var(--surface);
+    cursor: pointer; transition: transform 0.1s ease;
   }
-  select {
-    width: 100%; padding: 6px 8px; border-radius: 6px;
-    background: #141d2e; color: var(--text); border: 1px solid var(--border);
-    font-size: 12px; outline: none;
-  }
-  .btn-group { display: grid; grid-template-columns: repeat(3, 1fr); gap: 5px; }
-  .btn-group.two { grid-template-columns: repeat(2, 1fr); }
-  .check-row { display: flex; align-items: center; justify-content: space-between; padding: 3px 0; font-size: 11.5px; color: #cbd5e1; }
-  .check-row input { accent-color: var(--accent2); width: 15px; height: 15px; cursor: pointer; }
+  input[type="range"]::-webkit-slider-thumb:hover { transform: scale(1.18); }
 
-  /* Center viewport */
+  /* Minimal Selects */
+  select {
+    width: 100%; padding: 5px 8px; border-radius: 4px;
+    background: var(--bg); color: var(--text); border: 1px solid var(--border);
+    font-family: inherit; font-size: 11px; outline: none; cursor: pointer;
+    transition: border-color 0.12s ease;
+  }
+  select:hover, select:focus { border-color: var(--border-strong); }
+
+  /* Segmented Button Groups */
+  .btn-group {
+    display: grid; grid-template-columns: repeat(3, 1fr); gap: 2px;
+    background: var(--bg); border: 1px solid var(--border);
+    border-radius: 5px; padding: 2px;
+  }
+  .btn-group.two { grid-template-columns: repeat(2, 1fr); }
+  .btn-group button {
+    border: none; background: transparent; border-radius: 3px;
+    padding: 5px 6px; font-size: 10.5px; color: var(--muted);
+  }
+  .btn-group button:hover { background: var(--surface-2); color: var(--text); }
+  .btn-group button.active { background: #e8eaed; color: #121315; font-weight: 600; }
+
+  /* Custom Minimal Toggle Switches */
+  .check-row {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 4.5px 0; font-size: 11px; color: var(--text-2);
+  }
+  .check-row input[type="checkbox"] {
+    -webkit-appearance: none; appearance: none;
+    position: relative; width: 28px; height: 15px; flex-shrink: 0;
+    background: #2b2e34; border: 1px solid #3c4048; border-radius: 99px;
+    cursor: pointer; transition: background 0.15s ease, border-color 0.15s ease;
+  }
+  .check-row input[type="checkbox"]::after {
+    content: ""; position: absolute; top: 1.5px; left: 1.5px;
+    width: 10px; height: 10px; border-radius: 50%;
+    background: #8e95a0; transition: transform 0.15s ease, background 0.15s ease;
+  }
+  .check-row input[type="checkbox"]:checked {
+    background: #d8dbe0; border-color: #d8dbe0;
+  }
+  .check-row input[type="checkbox"]:checked::after {
+    transform: translateX(13px); background: #141517;
+  }
+
+  /* Center 3D Viewport */
   .viewport {
     position: relative;
     overflow: hidden;
-    background: radial-gradient(circle at 50% 42%, #19263a 0%, #0b111c 75%);
+    background: #17181b;
   }
   #glCanvas, #hudCanvas {
     position: absolute; inset: 0; width: 100%; height: 100%; display: block;
   }
   #hudCanvas { pointer-events: none; }
   .cam-bar {
-    position: absolute; top: 10px; left: 10px;
-    display: flex; flex-wrap: wrap; gap: 5px;
+    position: absolute; top: 12px; left: 12px;
+    display: inline-flex; gap: 2px; padding: 2px;
+    background: rgba(20, 21, 23, 0.84);
+    backdrop-filter: blur(8px);
+    border: 1px solid var(--border); border-radius: 5px;
     z-index: 4;
   }
+  .cam-bar button {
+    border: none; background: transparent; padding: 4px 9px;
+    font-size: 10.5px; color: var(--muted); border-radius: 3px;
+  }
+  .cam-bar button:hover { background: var(--surface-2); color: var(--text); }
+  .cam-bar button.active { background: #2f333a; color: var(--text); font-weight: 600; }
+
   .legend-bar {
     position: absolute; right: 12px; top: 12px;
-    width: 58px; padding: 8px 6px;
-    background: rgba(11, 16, 25, 0.78);
-    border: 1px solid var(--border); border-radius: 8px;
-    display: flex; flex-direction: column; align-items: center; gap: 4px;
+    width: 60px; padding: 8px 6px;
+    background: rgba(20, 21, 23, 0.82);
+    backdrop-filter: blur(8px);
+    border: 1px solid var(--border); border-radius: 5px;
+    display: flex; flex-direction: column; align-items: center; gap: 5px;
     z-index: 4;
   }
   .legend-grad {
-    width: 14px; height: 185px; border-radius: 4px;
-    border: 1px solid rgba(255,255,255,0.2);
+    width: 8px; height: 172px; border-radius: 2px;
+    border: 1px solid rgba(255,255,255,0.14);
     background: linear-gradient(to top,
-      #4a5568 0%,
-      #5b3a70 18%,
-      #8b1d41 34%,
-      #d9381e 52%,
-      #f97316 70%,
-      #facc15 86%,
-      #fff8cc 100%);
+      #4a5568 0%, #5b3a70 18%, #8b1d41 34%,
+      #d9381e 52%, #f97316 70%, #facc15 86%, #fff8cc 100%);
   }
   .legend-labels {
     display: flex; flex-direction: column; justify-content: space-between;
-    font-family: var(--mono); font-size: 9.5px; color: #dbe4f0;
-    position: relative; height: 185px; text-align: left;
+    font-family: var(--mono); font-size: 8.5px; color: var(--text-2);
+    height: 172px; text-align: left;
   }
   .legend-wrap { display: flex; gap: 5px; align-items: stretch; }
+
   .vp-hint {
     position: absolute; left: 12px; bottom: 10px;
-    font-size: 10.5px; color: rgba(203,213,225,0.75);
-    background: rgba(11,16,25,0.65); padding: 4px 8px; border-radius: 5px;
-    border: 1px solid var(--border); pointer-events: none;
+    font-size: 10px; color: var(--muted);
+    pointer-events: none; letter-spacing: 0.01em;
   }
   .vp-status {
-    position: absolute; right: 82px; bottom: 10px;
-    font-family: var(--mono); font-size: 11px; color: #e2e8f0;
-    background: rgba(11,16,25,0.78); padding: 5px 10px; border-radius: 6px;
+    position: absolute; right: 12px; bottom: 10px;
+    font-family: var(--mono); font-size: 10.5px; color: var(--text-2);
+    background: rgba(20, 21, 23, 0.72);
+    backdrop-filter: blur(6px);
+    padding: 3px 8px; border-radius: 4px;
     border: 1px solid var(--border); pointer-events: none;
   }
 
   /* Bottom timeline + cooling curve */
   .bottom {
     grid-column: 1 / -1;
-    background: #0d1422;
+    background: var(--surface);
     border-top: 1px solid var(--border);
     display: grid;
-    grid-template-columns: 340px 1fr;
-    gap: 12px;
-    padding: 9px 14px;
+    grid-template-columns: 318px 1fr;
+    gap: 0;
+    padding: 0;
     align-items: stretch;
   }
   .playback {
     display: flex; flex-direction: column; justify-content: space-between;
-    padding-right: 10px; border-right: 1px solid var(--border);
+    padding: 12px 14px;
+    border-right: 1px solid var(--border);
   }
   .play-btns { display: flex; gap: 6px; align-items: center; }
-  .time-read { font-family: var(--mono); font-size: 16px; font-weight: 700; color: var(--accent); margin-left: auto; }
+  .time-read {
+    font-family: var(--mono); font-size: 15px; font-weight: 600;
+    color: var(--text); margin-left: auto; letter-spacing: -0.02em;
+  }
   .scrub-wrap { display: flex; flex-direction: column; gap: 4px; }
   .scrub-marks { display: flex; justify-content: space-between; font-size: 9.5px; color: var(--muted); font-family: var(--mono); }
   .curve-box {
     position: relative; width: 100%; height: 100%;
-    background: #0a101b; border: 1px solid var(--border); border-radius: 7px; overflow: hidden;
+    background: var(--bg); overflow: hidden;
   }
   #curveCanvas { width: 100%; height: 100%; display: block; }
 
-  /* KPIs */
-  .kpi-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
-  .kpi {
-    background: rgba(0,0,0,0.22); border: 1px solid var(--border);
-    border-radius: 7px; padding: 6px 8px;
-  }
-  .kpi .k { font-size: 9.5px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.4px; }
-  .kpi .v { font-family: var(--mono); font-size: 13.5px; font-weight: 700; margin-top: 2px; }
-  .kpi .s { font-size: 9.5px; color: var(--muted); }
-  .status-list { display: flex; flex-direction: column; gap: 5px; }
-  .diag {
-    font-size: 11px; line-height: 1.35; padding: 6px 8px; border-radius: 6px;
-    border-left: 3px solid var(--ok); background: rgba(34,197,94,0.08);
-  }
-  .diag.warn { border-color: var(--warn); background: rgba(245,158,11,0.1); }
-  .diag.bad { border-color: var(--bad); background: rgba(239,68,68,0.12); }
-  table.mini { width: 100%; border-collapse: collapse; font-size: 10.5px; }
-  table.mini th { text-align: left; color: var(--muted); font-weight: 600; padding: 3px 2px; border-bottom: 1px solid var(--border); }
-  table.mini td { padding: 3px 2px; font-family: var(--mono); border-bottom: 1px solid rgba(255,255,255,0.04); }
-  table.mini td:first-child { font-family: var(--sans); font-weight: 600; }
+  /* Right Panel Metrics (flat precision hairline grid) */
   .score-box {
     display: flex; align-items: center; justify-content: space-between;
-    padding: 8px 10px; border-radius: 8px;
-    background: linear-gradient(135deg, rgba(245,158,11,0.14), rgba(56,189,248,0.08));
-    border: 1px solid rgba(245,158,11,0.3);
+    padding: 12px 14px;
+    border-bottom: 1px solid var(--border);
+    background: transparent; border-radius: 0;
   }
-  .score-num { font-family: var(--mono); font-size: 24px; font-weight: 800; }
-  .sw { display: inline-block; width: 8px; height: 8px; border-radius: 2px; margin-right: 4px; vertical-align: middle; }
+  .score-num { font-family: var(--mono); font-size: 24px; font-weight: 600; letter-spacing: -0.03em; }
+  .kpi-grid {
+    display: grid; grid-template-columns: 1fr 1fr; gap: 1px;
+    background: var(--border); border: 1px solid var(--border); border-radius: 4px; overflow: hidden;
+  }
+  .kpi {
+    background: var(--surface); padding: 8px 10px; border: none; border-radius: 0;
+  }
+  .kpi .k { font-size: 9px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.05em; }
+  .kpi .v { font-family: var(--mono); font-size: 13px; font-weight: 600; color: var(--text); margin-top: 2px; }
+  .kpi .s { font-size: 9.5px; color: var(--muted); margin-top: 1px; }
+
+  .status-list { display: flex; flex-direction: column; gap: 0; }
+  .diag {
+    display: flex; gap: 8px; align-items: flex-start;
+    font-size: 10.5px; line-height: 1.4; color: var(--text-2);
+    padding: 7px 0; border-bottom: 1px solid var(--border);
+    background: transparent; border-left: none; border-radius: 0;
+  }
+  .diag:first-child { padding-top: 2px; }
+  .diag:last-child { border-bottom: none; padding-bottom: 0; }
+  .diag::before {
+    content: ""; width: 6px; height: 6px; border-radius: 50%;
+    background: var(--ok); margin-top: 4px; flex-shrink: 0;
+  }
+  .diag.warn::before { background: var(--warn); }
+  .diag.bad::before { background: var(--bad); }
+  .diag b { color: var(--text); font-weight: 600; }
+
+  table.mini { width: 100%; border-collapse: collapse; font-size: 10.5px; }
+  table.mini th {
+    text-align: left; color: var(--muted); font-weight: 500;
+    font-size: 9.5px; padding: 4px 2px 6px; border-bottom: 1px solid var(--border-strong);
+  }
+  table.mini th:not(:first-child), table.mini td:not(:first-child) { text-align: right; }
+  table.mini td { padding: 5px 2px; font-family: var(--mono); color: var(--text-2); border-bottom: 1px solid var(--border); }
+  table.mini tr:last-child td { border-bottom: none; }
+  table.mini td:first-child { font-family: var(--sans); font-weight: 500; color: var(--text); }
+
+  .sw { display: inline-block; width: 7px; height: 7px; border-radius: 50%; margin-right: 4px; vertical-align: middle; }
   .gl-err {
     position: absolute; inset: 0; display: grid; place-items: center;
-    padding: 30px; text-align: center; color: #fca5a5; font-size: 14px;
+    padding: 30px; text-align: center; color: #fca5a5; font-size: 13px;
   }
 
   /* Scrollbar */
-  ::-webkit-scrollbar { width: 6px; }
+  ::-webkit-scrollbar { width: 5px; }
   ::-webkit-scrollbar-track { background: transparent; }
-  ::-webkit-scrollbar-thumb { background: rgba(148,163,184,0.28); border-radius: 4px; }
+  ::-webkit-scrollbar-thumb { background: #2f333a; border-radius: 4px; }
+  ::-webkit-scrollbar-thumb:hover { background: #434852; }
 </style>
 </head>
 <body>
 <div class="app">
   <header>
     <div class="brand">
-      <div class="badge">Al</div>
-      <div>
-        <h1>Simulasi 3D Sand Casting — Velg Aluminium-Magnesium</h1>
-        <div class="sub">Cetakan Pasir Hijau (Bottom-Gated + Hub Riser) • Hidraulika Bernoulli, Chvorinov &amp; Kurva Pendinginan Termokopel</div>
+      <div class="brand-mark" aria-hidden="true">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <circle cx="12" cy="12" r="9"/>
+          <circle cx="12" cy="12" r="2.6"/>
+          <path d="M12 3v6.4M20.5 9.2l-6.1 2M17.3 19.3l-3.8-5.2M6.7 19.3l3.8-5.2M3.5 9.2l6.1 2"/>
+        </svg>
       </div>
+      <h1>Sand Casting Velg Al-Mg</h1>
+      <span class="brand-sep"></span>
+      <span class="sub">Ø400 mm · Green Sand · Bottom-Gated</span>
     </div>
     <div class="hdr-actions">
       <div class="phase-pill"><span class="dot" id="phaseDot"></span><span id="phaseText">Siap Penuangan</span></div>
-      <select id="selCsvFmt" title="Format pemisah CSV" style="width:auto;padding:5px 7px;font-size:11px;">
-        <option value="id" selected>Excel ID (; | koma)</option>
-        <option value="en">Excel EN / Python (, | titik)</option>
+      <select id="selCsvFmt" title="Format pemisah CSV" style="width:auto;padding:4px 7px;font-size:10.5px;">
+        <option value="id" selected>CSV Excel (ID)</option>
+        <option value="en">CSV Excel (EN)</option>
       </select>
       <button id="btnExport">Ekspor CSV</button>
     </div>
@@ -350,12 +436,12 @@
         <div class="ctrl-top"><label>Posisi Irisan (Z)</label><span class="val" id="valClip">0.0 cm</span></div>
         <input type="range" id="slClip" min="-18" max="18" step="0.5" value="0" />
       </div>
-      <div class="check-row"><span>Tampilkan Label Komponen</span><input type="checkbox" id="chkLabels" checked /></div>
-      <div class="check-row"><span>Tampilkan Label Cetakan</span><input type="checkbox" id="chkMoldLabels" checked /></div>
-      <div class="check-row"><span>Tampilkan Termokopel (T1–T4)</span><input type="checkbox" id="chkTC" checked /></div>
+      <div class="check-row"><span>Label Komponen</span><input type="checkbox" id="chkLabels" checked /></div>
+      <div class="check-row"><span>Label Cetakan</span><input type="checkbox" id="chkMoldLabels" checked /></div>
+      <div class="check-row"><span>Termokopel (T1–T5)</span><input type="checkbox" id="chkTC" checked /></div>
       <div class="check-row"><span>Sorot Hot Spot / Shrinkage</span><input type="checkbox" id="chkHotspot" checked /></div>
-      <div class="check-row"><span>Partikel Aliran Logam Cair</span><input type="checkbox" id="chkPart" checked /></div>
-      <div class="check-row"><span>Tampilkan Inti Pasir (Core)</span><input type="checkbox" id="chkCore" checked /></div>
+      <div class="check-row"><span>Aliran Logam Cair</span><input type="checkbox" id="chkPart" checked /></div>
+      <div class="check-row"><span>Inti Pasir (Core)</span><input type="checkbox" id="chkCore" checked /></div>
     </div>
   </aside>
 
@@ -432,8 +518,8 @@
         <tbody id="zoneTable"></tbody>
       </table>
       <div style="font-size:9.8px;color:var(--muted);margin-top:6px;line-height:1.35;">
-        <b>C<sub>m</sub>:</b> <span id="kCm" style="font-family:var(--mono);color:#e2e8f0;">—</span> s/cm² •
-        SDAS = 39 · (dT/dt)<sup>−0.33</sup> (µm). Laju pendinginan lebih tinggi → butir dendrit lebih halus &amp; kuat.
+        C<sub>m</sub>: <span id="kCm" style="font-family:var(--mono);color:var(--text);">—</span> s/cm² ·
+        SDAS = 39·(dT/dt)<sup>−0.33</sup> µm
       </div>
     </div>
 
@@ -443,12 +529,12 @@
     </div>
 
     <div class="card">
-      <div class="card-title">Komponen Utama Sistem</div>
-      <div style="font-size:10.7px;color:#cbd5e1;line-height:1.45;">
-        • <b>Pouring Basin &amp; Tapered Sprue:</b> meredam percikan &amp; mencegah aspirasi udara.<br/>
-        • <b>Bottom Runner &amp; 3 Ingate:</b> mengisi velg dari bawah ke atas secara tenang.<br/>
-        • <b>Cope &amp; Drag (Green Sand):</b> cetakan pasir cetak + <i>Core</i> lubang poros.<br/>
-        • <b>Top Hub Riser &amp; Vent:</b> kompensasi susut (<i>shrinkage</i>) &amp; buangan gas.
+      <div class="card-title">Komponen Sistem</div>
+      <div style="font-size:10.5px;color:var(--muted);line-height:1.55;">
+        <b style="color:var(--text-2);font-weight:500;">Basin &amp; Sprue:</b> meredam percikan &amp; aspirasi udara.<br/>
+        <b style="color:var(--text-2);font-weight:500;">Runner &amp; 3 Ingate:</b> pengisian tenang dari bawah.<br/>
+        <b style="color:var(--text-2);font-weight:500;">Cope, Drag &amp; Core:</b> cetakan pasir &amp; inti poros.<br/>
+        <b style="color:var(--text-2);font-weight:500;">Riser &amp; Vent:</b> kompensasi susut &amp; buangan gas.
       </div>
     </div>
   </aside>
@@ -477,7 +563,7 @@
           <span id="markEnd">— s</span>
         </div>
       </div>
-      <div style="font-size:10px;color:var(--muted);display:flex;gap:10px;flex-wrap:wrap;">
+      <div style="font-size:9.5px;color:var(--muted);display:flex;gap:10px;flex-wrap:wrap;">
         <span><i class="sw" style="background:#ef4444"></i>T1 Hub</span>
         <span><i class="sw" style="background:#f59e0b"></i>T2 Spoke</span>
         <span><i class="sw" style="background:#38bdf8"></i>T3 Rim</span>
@@ -1685,11 +1771,11 @@
   ];
 
   const LABELS_MOLD = [
-    { pos: [-18,  7.0, 27.2], txt: 'Cope (Cetakan Atas)', col: '#4ade80' },
-    { pos: [-18, -7.0, 27.2], txt: 'Drag (Cetakan Bawah)', col: '#4ade80' },
-    { pos: [ 27.5, 0.0,  0.0], txt: 'Parting Line (Bidang Pisah)', col: '#facc15' },
-    { pos: [  0.0, 14.8, 0.0], txt: 'Core (Inti Pasir)', col: '#fbbf24' },
-    { pos: [-38.5, 7.0,  0.0], txt: 'Rangka Cetak (Flask)', col: '#60a5fa' }
+    { pos: [-18,  7.5, 27.2], txt: 'Cope (Atas)', col: '#6ee7b7' },
+    { pos: [-18, -7.5, 27.2], txt: 'Drag (Bawah)', col: '#6ee7b7' },
+    { pos: [ 29.0, 0.0,  0.0], txt: 'Parting Line', col: '#eab308' },
+    { pos: [  0.0, 16.5, 0.0], txt: 'Core (Inti)', col: '#d6a46c' },
+    { pos: [-39.5, 7.0,  0.0], txt: 'Flask Baja', col: '#93a3b8' }
   ];
 
   const TCS = [
@@ -1842,54 +1928,65 @@
         hudCtx.beginPath();
         hudCtx.roundRect(p2[0] + 7, p2[1] - 9, tw, 16, 4);
         hudCtx.fill(); hudCtx.stroke();
-        hudCtx.fillStyle = '#f8fafc';
-        hudCtx.fillText(tempStr, p2[0] + 11, p2[1] + 2.5);
+        hudCtx.font = '500 9.5px "Inter", system-ui, sans-serif';
+        const tw = hudCtx.measureText(tempStr).width + 8;
+        hudCtx.fillStyle = 'rgba(18,19,21,0.82)';
+        hudCtx.strokeStyle = 'rgba(255,255,255,0.16)';
+        hudCtx.lineWidth = 0.8;
+        hudCtx.beginPath();
+        hudCtx.roundRect(p2[0] + 6, p2[1] - 8, tw, 15, 3);
+        hudCtx.fill(); hudCtx.stroke();
+        hudCtx.fillStyle = '#e8eaed';
+        hudCtx.fillText(tempStr, p2[0] + 10, p2[1] + 2.5);
       }
     }
 
-    // 3. Component labels
+    // 3. Component labels (sleek matte CAD tags)
     if (state.showLabels) {
       const solidHide = (state.viewMode === 'solid' && state.moldOpacity >= 0.85);
-      hudCtx.font = '600 10px sans-serif';
+      hudCtx.font = '500 9.5px "Inter", system-ui, sans-serif';
       for (const lb of LABELS) {
-        // In solid mold view, only show features that protrude out of the top of Cope
         if (solidHide && lb.pos[1] < 13.0) continue;
         const p2 = project(lb.pos, mvp, w, h);
         if (!p2) continue;
         const tw = hudCtx.measureText(lb.txt).width + 10;
-        hudCtx.fillStyle = 'rgba(11,16,25,0.76)';
-        hudCtx.strokeStyle = 'rgba(148,163,184,0.42)';
-        hudCtx.lineWidth = 0.8;
+        hudCtx.fillStyle = 'rgba(18,19,21,0.74)';
+        hudCtx.strokeStyle = 'rgba(255,255,255,0.16)';
+        hudCtx.lineWidth = 0.75;
         hudCtx.beginPath();
-        hudCtx.roundRect(p2[0] - tw/2, p2[1] - 10, tw, 16, 4);
+        hudCtx.roundRect(p2[0] - tw/2, p2[1] - 9, tw, 15, 3);
         hudCtx.fill(); hudCtx.stroke();
-        hudCtx.fillStyle = '#e2e8f0';
+        hudCtx.fillStyle = '#d7dae0';
         hudCtx.textAlign = 'center';
         hudCtx.fillText(lb.txt, p2[0], p2[1] + 1.5);
       }
       hudCtx.textAlign = 'left';
     }
 
-    // 4. Mold labels (Cope, Drag, Parting Line, Core, Flask)
+    // 4. Mold labels (restrained dot indicator + neutral frosted CAD tag)
     if (state.showMoldLabels && state.viewMode !== 'cavity') {
-      hudCtx.font = '700 10px sans-serif';
+      hudCtx.font = '500 9.5px "Inter", system-ui, sans-serif';
       for (const lb of LABELS_MOLD) {
-        // In cutaway mode, shift front-face labels slightly back onto the cut edge
         const pz = (state.viewMode === 'cut' && lb.pos[2] > state.clipZ) ? state.clipZ : lb.pos[2];
         const p2 = project([lb.pos[0], lb.pos[1], pz], mvp, w, h);
         if (!p2) continue;
-        const tw = hudCtx.measureText(lb.txt).width + 12;
-        hudCtx.fillStyle = 'rgba(11,16,25,0.88)';
-        hudCtx.strokeStyle = lb.col;
-        hudCtx.lineWidth = 1.25;
+        const tw = hudCtx.measureText(lb.txt).width + 18;
+        const bx = p2[0] - tw / 2, by = p2[1] - 9;
+        hudCtx.fillStyle = 'rgba(18,19,21,0.84)';
+        hudCtx.strokeStyle = 'rgba(255,255,255,0.22)';
+        hudCtx.lineWidth = 0.8;
         hudCtx.beginPath();
-        hudCtx.roundRect(p2[0] - tw/2, p2[1] - 10, tw, 17, 4);
+        hudCtx.roundRect(bx, by, tw, 16, 3);
         hudCtx.fill(); hudCtx.stroke();
+        // Small color indicator dot
         hudCtx.fillStyle = lb.col;
-        hudCtx.textAlign = 'center';
-        hudCtx.fillText(lb.txt, p2[0], p2[1] + 2);
+        hudCtx.beginPath();
+        hudCtx.arc(bx + 7, by + 8, 2.4, 0, Math.PI * 2);
+        hudCtx.fill();
+        hudCtx.fillStyle = '#eceef1';
+        hudCtx.textAlign = 'left';
+        hudCtx.fillText(lb.txt, bx + 13, by + 11.2);
       }
-      hudCtx.textAlign = 'left';
     }
   }
 
@@ -1924,15 +2021,15 @@
     const yOf = T => padT + (1 - (T - Tmin) / (Tmax - Tmin)) * ph;
 
     // Grid
-    cCtx.strokeStyle = 'rgba(148,163,184,0.12)';
+    cCtx.strokeStyle = 'rgba(255,255,255,0.06)';
     cCtx.lineWidth = 1;
     cCtx.font = '9.5px ui-monospace, monospace';
-    cCtx.fillStyle = '#93a4bd';
+    cCtx.fillStyle = '#7c828d';
     for (let T = 200; T <= 800; T += 150) {
       const y = yOf(T);
       if (y < padT - 2 || y > padT + ph + 2) continue;
       cCtx.beginPath(); cCtx.moveTo(padL, y); cCtx.lineTo(w - padR, y); cCtx.stroke();
-      cCtx.fillText(T + '°', 8, y + 3);
+      cCtx.fillText(T + '°', 10, y + 3);
     }
     for (let i = 0; i <= 5; i++) {
       const t = (i / 5) * tMax;
@@ -1942,23 +2039,23 @@
     }
 
     // Mushy zone band (Tsol..Tliq)
-    cCtx.fillStyle = 'rgba(249,115,22,0.08)';
+    cCtx.fillStyle = 'rgba(255,255,255,0.03)';
     cCtx.fillRect(padL, yOf(al.Tliq), pw, yOf(al.Tsol) - yOf(al.Tliq));
-    cCtx.setLineDash([4, 3]);
-    cCtx.strokeStyle = 'rgba(250,204,21,0.5)';
+    cCtx.setLineDash([3, 3]);
+    cCtx.strokeStyle = 'rgba(210,153,34,0.45)';
     cCtx.beginPath(); cCtx.moveTo(padL, yOf(al.Tliq)); cCtx.lineTo(w - padR, yOf(al.Tliq)); cCtx.stroke();
-    cCtx.strokeStyle = 'rgba(148,163,184,0.45)';
+    cCtx.strokeStyle = 'rgba(150,156,166,0.35)';
     cCtx.beginPath(); cCtx.moveTo(padL, yOf(al.Tsol)); cCtx.lineTo(w - padR, yOf(al.Tsol)); cCtx.stroke();
     cCtx.setLineDash([]);
-    cCtx.fillStyle = 'rgba(250,204,21,0.8)';
-    cCtx.fillText(`Tliq ${al.Tliq}°C`, w - padR - 62, yOf(al.Tliq) - 3);
-    cCtx.fillStyle = 'rgba(203,213,225,0.7)';
-    cCtx.fillText(`Tsol ${al.Tsol}°C`, w - padR - 62, yOf(al.Tsol) + 10);
+    cCtx.fillStyle = 'rgba(210,153,34,0.85)';
+    cCtx.fillText(`Tliq ${al.Tliq}°C`, w - padR - 64, yOf(al.Tliq) - 3);
+    cCtx.fillStyle = 'rgba(160,166,176,0.75)';
+    cCtx.fillText(`Tsol ${al.Tsol}°C`, w - padR - 64, yOf(al.Tsol) + 10);
 
     // Title
-    cCtx.fillStyle = '#cbd5e1';
-    cCtx.font = 'bold 10.5px sans-serif';
-    cCtx.fillText('Kurva Pendinginan Termokopel — Suhu (°C) vs Waktu (s)  [Plateau = Pelepasan Panas Laten]', padL, 12);
+    cCtx.fillStyle = '#9aa0aa';
+    cCtx.font = '500 10px "Inter", system-ui, sans-serif';
+    cCtx.fillText('KURVA PENDINGINAN  ·  SUHU (°C) vs WAKTU (s)', padL, 12);
 
     // Plot curves
     const series = [
@@ -2345,7 +2442,7 @@
     const view = lookAt(eye, cam.target, [0, 1, 0]);
     const mvp = mat4Mul(proj, view);
 
-    gl.clearColor(0.047, 0.067, 0.11, 1.0);
+    gl.clearColor(0.095, 0.098, 0.108, 1.0);
     gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
     gl.enable(gl.DEPTH_TEST);
     gl.depthMask(true);
