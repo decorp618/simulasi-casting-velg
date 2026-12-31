@@ -336,6 +336,17 @@
     </div>
     <div class="hdr-actions">
       <div class="phase-pill"><span class="dot" id="phaseDot"></span><span id="phaseText">Siap Penuangan</span></div>
+      <div style="display:flex;align-items:center;gap:6px;padding-right:4px;border-right:1px solid var(--border);">
+        <button id="btnAudio" title="Aktifkan/Matikan Audio Pengecoran" style="display:inline-flex;align-items:center;gap:5px;padding:4px 8px;">
+          <svg id="icoAudio" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
+            <line x1="23" y1="9" x2="17" y2="15"></line>
+            <line x1="17" y1="9" x2="23" y2="15"></line>
+          </svg>
+          <span id="lblAudio">Audio</span>
+        </button>
+        <input type="range" id="slVol" min="0" max="100" step="5" value="65" title="Volume Audio" style="width:54px;" />
+      </div>
       <select id="selCsvFmt" title="Format pemisah CSV" style="width:auto;padding:4px 7px;font-size:10.5px;">
         <option value="id" selected>CSV Excel (ID)</option>
         <option value="en">CSV Excel (EN)</option>
@@ -2372,7 +2383,238 @@
   });
 
   // =========================================================================
-  // 9. MAIN ANIMATION LOOP
+  // 9. PROCEDURAL FOUNDRY AUDIO ENGINE (Web Audio API — 100% Offline)
+  // =========================================================================
+  const audio = {
+    ctx: null,
+    enabled: false,
+    volume: 0.65,
+    master: null,
+    pourGain: null,
+    pourBP: null,
+    pourLP: null,
+    glugGain: null,
+    glugLFO: null,
+    steamGain: null,
+    steamBP: null,
+    ambGain: null,
+    nextPop: 0,
+    nextTick: 0
+  };
+
+  function makeNoiseBuffer(ctx, pink) {
+    const len = ctx.sampleRate * 3;
+    const buf = ctx.createBuffer(1, len, ctx.sampleRate);
+    const out = buf.getChannelData(0);
+    if (!pink) {
+      for (let i = 0; i < len; i++) out[i] = Math.random() * 2 - 1;
+      return buf;
+    }
+    let b0=0, b1=0, b2=0, b3=0, b4=0, b5=0, b6=0;
+    for (let i = 0; i < len; i++) {
+      const w = Math.random() * 2 - 1;
+      b0 = 0.99886*b0 + w*0.0555179;
+      b1 = 0.99332*b1 + w*0.0750759;
+      b2 = 0.96900*b2 + w*0.1538520;
+      b3 = 0.86650*b3 + w*0.3104856;
+      b4 = 0.55000*b4 + w*0.5329522;
+      b5 = -0.7616*b5 - w*0.0168980;
+      out[i] = (b0 + b1 + b2 + b3 + b4 + b5 + b6 + w*0.5362) * 0.11;
+      b6 = w * 0.115926;
+    }
+    return buf;
+  }
+
+  function initAudio() {
+    if (audio.ctx) return true;
+    const AC = window.AudioContext || window.webkitAudioContext;
+    if (!AC) return false;
+    try {
+      const ctx = new AC();
+      const master = ctx.createGain();
+      master.gain.value = 0;
+      master.connect(ctx.destination);
+
+      const pinkBuf = makeNoiseBuffer(ctx, true);
+      const whiteBuf = makeNoiseBuffer(ctx, false);
+
+      // 1. Molten Al-Mg pouring rush (cavity-fill resonance)
+      const pourSrc = ctx.createBufferSource();
+      pourSrc.buffer = pinkBuf; pourSrc.loop = true;
+      const pourLP = ctx.createBiquadFilter();
+      pourLP.type = 'lowpass'; pourLP.frequency.value = 1100;
+      const pourBP = ctx.createBiquadFilter();
+      pourBP.type = 'bandpass'; pourBP.frequency.value = 340; pourBP.Q.value = 1.25;
+      const pourGain = ctx.createGain(); pourGain.gain.value = 0;
+      pourSrc.connect(pourLP); pourLP.connect(pourBP); pourBP.connect(pourGain); pourGain.connect(master);
+      pourSrc.start();
+
+      // 1b. Dense liquid glug modulation (sprue & runner flow)
+      const glugSrc = ctx.createBufferSource();
+      glugSrc.buffer = pinkBuf; glugSrc.loop = true;
+      const glugBP = ctx.createBiquadFilter();
+      glugBP.type = 'bandpass'; glugBP.frequency.value = 165; glugBP.Q.value = 2.0;
+      const glugMod = ctx.createGain(); glugMod.gain.value = 0.5;
+      const glugLFO = ctx.createOscillator();
+      glugLFO.type = 'sine'; glugLFO.frequency.value = 4.2;
+      const lfoDepth = ctx.createGain(); lfoDepth.gain.value = 0.35;
+      glugLFO.connect(lfoDepth); lfoDepth.connect(glugMod.gain);
+      const glugGain = ctx.createGain(); glugGain.gain.value = 0;
+      glugSrc.connect(glugBP); glugBP.connect(glugMod); glugMod.connect(glugGain); glugGain.connect(master);
+      glugSrc.start(); glugLFO.start();
+
+      // 2. Green sand steam & gas venting hiss
+      const steamSrc = ctx.createBufferSource();
+      steamSrc.buffer = whiteBuf; steamSrc.loop = true;
+      const steamHP = ctx.createBiquadFilter();
+      steamHP.type = 'highpass'; steamHP.frequency.value = 1850;
+      const steamBP = ctx.createBiquadFilter();
+      steamBP.type = 'bandpass'; steamBP.frequency.value = 3600; steamBP.Q.value = 0.75;
+      const steamGain = ctx.createGain(); steamGain.gain.value = 0;
+      steamSrc.connect(steamHP); steamHP.connect(steamBP); steamBP.connect(steamGain); steamGain.connect(master);
+      steamSrc.start();
+
+      // 3. Subtle low foundry room ambience
+      const ambSrc = ctx.createBufferSource();
+      ambSrc.buffer = pinkBuf; ambSrc.loop = true;
+      const ambLP = ctx.createBiquadFilter();
+      ambLP.type = 'lowpass'; ambLP.frequency.value = 115;
+      const ambGain = ctx.createGain(); ambGain.gain.value = 0;
+      ambSrc.connect(ambLP); ambLP.connect(ambGain); ambGain.connect(master);
+      ambSrc.start();
+
+      Object.assign(audio, {
+        ctx, master, pourGain, pourBP, pourLP,
+        glugGain, glugLFO, steamGain, steamBP, ambGain
+      });
+      return true;
+    } catch (e) {
+      console.warn('Web Audio unavailable:', e);
+      return false;
+    }
+  }
+
+  function triggerBubblePop(intensity) {
+    const ctx = audio.ctx;
+    if (!ctx || ctx.state !== 'running') return;
+    const t = ctx.currentTime;
+    const osc = ctx.createOscillator();
+    const g = ctx.createGain();
+    const f0 = 260 + Math.random() * 480;
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(f0, t);
+    osc.frequency.exponentialRampToValueAtTime(f0 * (1.7 + Math.random() * 0.9), t + 0.045);
+    const amp = (0.04 + Math.random() * 0.06) * Math.min(1.4, intensity);
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.linearRampToValueAtTime(amp, t + 0.008);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + 0.065 + Math.random() * 0.04);
+    osc.connect(g); g.connect(audio.master);
+    osc.start(t); osc.stop(t + 0.12);
+  }
+
+  function triggerCoolTick() {
+    const ctx = audio.ctx;
+    if (!ctx || ctx.state !== 'running') return;
+    const t = ctx.currentTime;
+    const osc = ctx.createOscillator();
+    const g = ctx.createGain();
+    osc.type = 'triangle';
+    const f = 1750 + Math.random() * 2100;
+    osc.frequency.setValueAtTime(f, t);
+    osc.frequency.exponentialRampToValueAtTime(f * 0.72, t + 0.042);
+    const amp = 0.02 + Math.random() * 0.032;
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.linearRampToValueAtTime(amp, t + 0.0025);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + 0.048);
+    osc.connect(g); g.connect(audio.master);
+    osc.start(t); osc.stop(t + 0.06);
+  }
+
+  function updateAudio(samp, fillProg, nowSec) {
+    if (!audio.ctx) return;
+    const ctx = audio.ctx;
+    const t = ctx.currentTime;
+    const active = audio.enabled && state.playing && state.simTime < state.sim.tEnd;
+
+    audio.master.gain.setTargetAtTime(audio.enabled ? audio.volume : 0, t, 0.06);
+    if (!active || ctx.state !== 'running') {
+      audio.pourGain.gain.setTargetAtTime(0, t, 0.09);
+      audio.glugGain.gain.setTargetAtTime(0, t, 0.09);
+      audio.steamGain.gain.setTargetAtTime(0, t, 0.14);
+      audio.ambGain.gain.setTargetAtTime(0, t, 0.16);
+      return;
+    }
+
+    const s = state.sim;
+    const vg = s.vg;
+    const isPouring = fillProg > 0.001 && fillProg < 0.995;
+    const moldDamp = state.moldKey === 'dry' ? 0.25 : (state.moldKey === 'zircon' ? 0.55 : 1.0);
+
+    // 1. Pouring sound: pitch climbs as wheel cavity fills!
+    const pourTarget = isPouring ? Math.min(0.68, 0.24 + vg * 0.36) : 0;
+    const glugTarget = isPouring ? Math.min(0.62, 0.28 + vg * 0.28) : 0;
+    audio.pourGain.gain.setTargetAtTime(pourTarget, t, 0.08);
+    audio.glugGain.gain.setTargetAtTime(glugTarget, t, 0.10);
+    audio.pourBP.frequency.setTargetAtTime(240 + fillProg * 540 + vg * 220, t, 0.10);
+    audio.pourLP.frequency.setTargetAtTime(880 + vg * 920 + (s.isTurb ? 420 : 0), t, 0.10);
+    audio.glugLFO.frequency.setTargetAtTime(2.8 + vg * 4.8, t, 0.15);
+
+    // 2. Steam / mold gas hiss (damp green sand flashing to steam)
+    const heatNorm = Math.max(0, Math.min(1, (samp.riser - 190) / 470));
+    const steamTarget = (fillProg > 0.12 ? 1 : 0) * heatNorm * moldDamp * (isPouring ? 0.28 : 0.17);
+    audio.steamGain.gain.setTargetAtTime(steamTarget, t, 0.18);
+    audio.steamBP.frequency.setTargetAtTime(2900 + heatNorm * 1900 + Math.sin(nowSec * 1.4) * 320, t, 0.20);
+
+    // 3. Subtle foundry room tone
+    audio.ambGain.gain.setTargetAtTime(0.16, t, 0.25);
+
+    // 4. Turbulent splashing/bubble pops during fast pour
+    if (isPouring && nowSec >= audio.nextPop) {
+      const turbMul = s.isTurb ? 1.45 : (s.isTrans ? 0.9 : 0.45);
+      if (s.isTurb || s.isTrans || Math.random() < 0.45) {
+        triggerBubblePop(turbMul * (0.6 + vg * 0.6));
+      }
+      audio.nextPop = nowSec + (s.isTurb ? (0.045 + Math.random() * 0.09) : (0.14 + Math.random() * 0.22));
+    }
+
+    // 5. Metallic thermal contraction ticks during cooling/solidification
+    if (!isPouring && samp.hub > 180 && nowSec >= audio.nextTick) {
+      triggerCoolTick();
+      const coolFactor = Math.max(0.45, Math.min(2.2, state.kCool));
+      audio.nextTick = nowSec + (0.65 + Math.random() * 1.85) / coolFactor;
+    }
+  }
+
+  function updateAudioButtonUI() {
+    const btn = document.getElementById('btnAudio');
+    const lbl = document.getElementById('lblAudio');
+    const ico = document.getElementById('icoAudio');
+    btn.classList.toggle('active', audio.enabled);
+    lbl.textContent = audio.enabled ? 'Audio On' : 'Audio';
+    if (audio.enabled) {
+      ico.innerHTML = '<polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon><path d="M15.54 8.46a5 5 0 0 1 0 7.07"></path><path d="M19.07 4.93a10 10 0 0 1 0 14.14"></path>';
+    } else {
+      ico.innerHTML = '<polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon><line x1="23" y1="9" x2="17" y2="15"></line><line x1="17" y1="9" x2="23" y2="15"></line>';
+    }
+  }
+
+  document.getElementById('btnAudio').addEventListener('click', () => {
+    if (!audio.enabled) {
+      if (!initAudio()) return;
+      if (audio.ctx.state === 'suspended') audio.ctx.resume();
+      audio.enabled = true;
+    } else {
+      audio.enabled = false;
+    }
+    updateAudioButtonUI();
+  });
+
+  document.getElementById('slVol').addEventListener('input', e => {
+    audio.volume = (+e.target.value) / 100;
+  });
+
+  // =========================================================================
+  // 10. MAIN ANIMATION LOOP
   // =========================================================================
   function resizeViewport() {
     const dpr = Math.min(2, window.devicePixelRatio || 1);
@@ -2533,6 +2775,9 @@
 
     // 2D Overlay
     drawHud(mvp, w, h, samp, fillProg, now * 0.001);
+
+    // Real-time procedural foundry audio
+    updateAudio(samp, fillProg, now * 0.001);
 
     requestAnimationFrame(frame);
   }
