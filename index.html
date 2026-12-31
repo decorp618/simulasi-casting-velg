@@ -62,6 +62,10 @@
     display: flex; align-items: center; gap: 6px;
   }
   .dot { width: 6px; height: 6px; border-radius: 50%; background: var(--muted); flex-shrink: 0; }
+  @keyframes recPulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.28; } }
+  .rec-dot { width: 7px; height: 7px; border-radius: 50%; background: #7c828d; display: inline-block; flex-shrink: 0; }
+  button.recording { border-color: #f85149; color: #fca5a5; background: rgba(248, 81, 73, 0.14); }
+  button.recording .rec-dot { background: #f85149; animation: recPulse 1s ease-in-out infinite; }
 
   /* Buttons */
   button {
@@ -332,10 +336,13 @@
       </div>
       <h1>Sand Casting Velg Al-Mg</h1>
       <span class="brand-sep"></span>
-      <span class="sub">Ø400 mm · Green Sand · Bottom-Gated</span>
+      <span class="sub">Ø400 mm · Green Sand</span>
     </div>
     <div class="hdr-actions">
       <div class="phase-pill"><span class="dot" id="phaseDot"></span><span id="phaseText">Siap Penuangan</span></div>
+      <button id="btnRec" title="Rekam video simulasi + suara (.webm)" style="display:inline-flex;align-items:center;gap:5px;padding:4px 8px;">
+        <span class="rec-dot"></span><span id="lblRec">Rekam</span>
+      </button>
       <div style="display:flex;align-items:center;gap:6px;padding-right:4px;border-right:1px solid var(--border);">
         <button id="btnAudio" title="Aktifkan/Matikan Audio Pengecoran" style="display:inline-flex;align-items:center;gap:5px;padding:4px 8px;">
           <svg id="icoAudio" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
@@ -345,13 +352,14 @@
           </svg>
           <span id="lblAudio">Audio</span>
         </button>
-        <input type="range" id="slVol" min="0" max="100" step="5" value="65" title="Volume Audio" style="width:54px;" />
+        <input type="range" id="slVol" min="0" max="100" step="5" value="65" title="Volume Audio" style="width:52px;" />
       </div>
-      <select id="selCsvFmt" title="Format pemisah CSV" style="width:auto;padding:4px 7px;font-size:10.5px;">
-        <option value="id" selected>CSV Excel (ID)</option>
+      <select id="selCsvFmt" title="Format ekspor data" style="width:auto;padding:4px 7px;font-size:10.5px;">
+        <option value="xlsx" selected>Excel .xlsx (+ Grafik)</option>
+        <option value="id">CSV Excel (ID)</option>
         <option value="en">CSV Excel (EN)</option>
       </select>
-      <button id="btnExport">Ekspor CSV</button>
+      <button id="btnExport">Ekspor</button>
     </div>
   </header>
 
@@ -669,19 +677,19 @@
     sim: null
   };
 
-  function runPhysics() {
-    const al = ALLOYS[state.alloyKey];
-    const md = MOLDS[state.moldKey];
-    const Tp = state.Tpour;
-    const vg = state.vGate;
-    const Tm = state.Tmold;
+  function solveSimulation(cfg) {
+    const al = ALLOYS[cfg.alloyKey];
+    const md = MOLDS[cfg.moldKey];
+    const Tp = cfg.Tpour;
+    const vg = cfg.vGate;
+    const Tm = cfg.Tmold;
 
     // Effective mold heat diffusivity b = sqrt(k * rho * cp) [J/(m²·K·s^0.5)]
-    const b_base = Math.sqrt(md.k * md.rho * md.cp) * md.mult * state.kCool;
+    const b_base = Math.sqrt(md.k * md.rho * md.cp) * md.mult * cfg.kCool;
     const b_hub = b_base * md.chillHub;
 
     // Fluid hydraulics
-    const riserExtraL = 0.78 * Math.pow(state.riserRatio / 1.25, 2.2);
+    const riserExtraL = 0.78 * Math.pow(cfg.riserRatio / 1.25, 2.2);
     const totalVol_L = GEOM.V_wheel_L + GEOM.V_gating_L + riserExtraL;
     const totalVol_m3 = totalVol_L / 1000;
     const Q_m3s = GEOM.A_gates_m2 * vg;
@@ -701,7 +709,7 @@
 
     // Adjust riser modulus directly via slider
     const M_hub = GEOM.zones.hub.M;
-    const M_riser = M_hub * state.riserRatio;
+    const M_riser = M_hub * cfg.riserRatio;
     const M_flange = GEOM.zones.flange.M;
     const M_rim = GEOM.zones.rim.M;
     const M_spoke = GEOM.zones.spoke.M;
@@ -901,11 +909,11 @@
     const riserMargin = zonesOut.riser.tS - zonesOut.hub.tS;
     const rimToHubOK = zonesOut.flange.tS < zonesOut.rim.tS && zonesOut.rim.tS < zonesOut.spoke.tS && zonesOut.spoke.tS < zonesOut.hub.tS;
     let hubShrinkRisk = 0; // 0 = safe, 1 = severe
-    if (riserMargin < -5 || state.riserRatio < 1.02) {
+    if (riserMargin < -5 || cfg.riserRatio < 1.02) {
       hubShrinkRisk = 0.95;
       score -= 28;
       diags.push({ level: 'bad', text: `<b>Cacat Shrinkage di Hub!</b> Riser membeku lebih dulu dari hub (selisih ${riserMargin.toFixed(0)} s). Perbesar rasio riser (≥1.20×) atau pasang <i>chill</i> di hub.` });
-    } else if (riserMargin < 35 || state.riserRatio < 1.18) {
+    } else if (riserMargin < 35 || cfg.riserRatio < 1.18) {
       hubShrinkRisk = 0.52;
       score -= 12;
       diags.push({ level: 'warn', text: `<b>Margin Riser Tipis:</b> Riser hanya unggul ${Math.max(0,riserMargin).toFixed(0)} s dari hub. Potensi <i>micro-shrinkage porosity</i> di pusat hub.` });
@@ -922,16 +930,28 @@
 
     score = Math.max(8, Math.min(100, Math.round(score)));
 
-    state.sim = {
-      al, md, Tp, vg, Tm, b_base, b_hub,
-      totalVol_L, Q_Ls, tFill, Re, Fr,
+    return {
+      al, md, Tp, vg, Tm, kCool: cfg.kCool, riserRatio: cfg.riserRatio,
+      b_base, b_hub, totalVol_L, Q_Ls, tFill, Re, Fr,
       Cm_cm2, Cm_hub_cm2, tEnd,
       zones: zonesOut, history, diags, score,
       hubShrinkRisk, isTurb, isTrans, fillArrival,
       superheat, riserMargin
     };
+  }
 
-    if (state.simTime > tEnd) state.simTime = tEnd;
+  function runPhysics() {
+    const res = solveSimulation({
+      alloyKey: state.alloyKey,
+      moldKey: state.moldKey,
+      Tpour: state.Tpour,
+      vGate: state.vGate,
+      kCool: state.kCool,
+      riserRatio: state.riserRatio,
+      Tmold: state.Tmold
+    });
+    state.sim = res;
+    if (state.simTime > res.tEnd) state.simTime = res.tEnd;
     updateLegendUI();
     updateAnalysisUI();
     drawCoolingCurve();
@@ -2278,108 +2298,613 @@
     syncTimeUI(); drawCoolingCurve();
   });
 
-  // Export neat, Excel-ready CSV for BAB IV thesis analysis
-  document.getElementById('btnExport').addEventListener('click', () => {
+  // =========================================================================
+  // 8b. EXPORT EXCEL (.XLSX WITH NATIVE CHARTS & PARAMETER ANALYSIS) + CSV
+  // =========================================================================
+  function crc32(bytes) {
+    if (!crc32.tbl) {
+      const t = new Uint32Array(256);
+      for (let i = 0; i < 256; i++) {
+        let c = i;
+        for (let k = 0; k < 8; k++) c = (c & 1) ? (0xEDB88320 ^ (c >>> 1)) : (c >>> 1);
+        t[i] = c >>> 0;
+      }
+      crc32.tbl = t;
+    }
+    let crc = 0xFFFFFFFF;
+    const tbl = crc32.tbl;
+    for (let i = 0; i < bytes.length; i++) crc = tbl[(crc ^ bytes[i]) & 0xFF] ^ (crc >>> 8);
+    return (crc ^ 0xFFFFFFFF) >>> 0;
+  }
+
+  function buildZip(files) {
+    const enc = new TextEncoder();
+    const locals = [];
+    const centrals = [];
+    let offset = 0;
+    const u16 = (dv, o, v) => dv.setUint16(o, v, true);
+    const u32 = (dv, o, v) => dv.setUint32(o, v >>> 0, true);
+
+    for (const f of files) {
+      const nameB = enc.encode(f.name);
+      const dataB = typeof f.data === 'string' ? enc.encode(f.data) : f.data;
+      const crc = crc32(dataB);
+
+      const lh = new Uint8Array(30 + nameB.length);
+      const ldv = new DataView(lh.buffer);
+      u32(ldv, 0, 0x04034b50);
+      u16(ldv, 4, 20);
+      u16(ldv, 6, 0x0800); // UTF-8
+      u16(ldv, 8, 0);      // STORE
+      u16(ldv, 10, 0); u16(ldv, 12, 0x5421);
+      u32(ldv, 14, crc);
+      u32(ldv, 18, dataB.length);
+      u32(ldv, 22, dataB.length);
+      u16(ldv, 26, nameB.length);
+      u16(ldv, 28, 0);
+      lh.set(nameB, 30);
+      locals.push(lh, dataB);
+
+      const ch = new Uint8Array(46 + nameB.length);
+      const cdv = new DataView(ch.buffer);
+      u32(cdv, 0, 0x02014b50);
+      u16(cdv, 4, 20); u16(cdv, 6, 20);
+      u16(cdv, 8, 0x0800);
+      u16(cdv, 10, 0);
+      u16(cdv, 12, 0); u16(cdv, 14, 0x5421);
+      u32(cdv, 16, crc);
+      u32(cdv, 20, dataB.length);
+      u32(cdv, 24, dataB.length);
+      u16(cdv, 28, nameB.length);
+      u16(cdv, 30, 0); u16(cdv, 32, 0);
+      u16(cdv, 34, 0); u16(cdv, 36, 0);
+      u32(cdv, 38, 0);
+      u32(cdv, 42, offset);
+      ch.set(nameB, 46);
+      centrals.push(ch);
+
+      offset += lh.length + dataB.length;
+    }
+
+    let cSize = 0;
+    for (const c of centrals) cSize += c.length;
+    const eocd = new Uint8Array(22);
+    const edv = new DataView(eocd.buffer);
+    u32(edv, 0, 0x06054b50);
+    u16(edv, 4, 0); u16(edv, 6, 0);
+    u16(edv, 8, files.length); u16(edv, 10, files.length);
+    u32(edv, 12, cSize);
+    u32(edv, 16, offset);
+    u16(edv, 20, 0);
+
+    return new Blob([...locals, ...centrals, eocd], {
+      type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
+    });
+  }
+
+  function xmlEsc(v) {
+    return String(v ?? '')
+      .replace(/&/g, '&amp;').replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+  }
+  function colLetter(idx) {
+    let s = '', n = idx + 1;
+    while (n > 0) { const r = (n - 1) % 26; s = String.fromCharCode(65 + r) + s; n = Math.floor((n - 1) / 26); }
+    return s;
+  }
+  function stripHtml(txt) {
+    return String(txt ?? '').replace(/<[^>]+>/g, '').replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/\s+/g, ' ').trim();
+  }
+
+  // Cell styles: 0=default, 1=title, 2=section, 3=header, 4=text border, 5=num 0.00, 6=num 0.0, 7=num 0.000, 8=num #,##0
+  function makeSheetXml(rows, colWidths, merges, drawingRid) {
+    const colsXml = colWidths.map((w, i) => `<col min="${i+1}" max="${i+1}" width="${w}" customWidth="1"/>`).join('');
+    const rowsXml = rows.map((rObj, rIdx) => {
+      const rNum = rIdx + 1;
+      const cells = rObj.cells.map((c, cIdx) => {
+        if (c === null || c === undefined || c === '') return '';
+        const ref = `${colLetter(cIdx)}${rNum}`;
+        const v = typeof c === 'object' ? c.v : c;
+        const s = typeof c === 'object' && c.s !== undefined ? c.s : 0;
+        if (typeof v === 'number' && Number.isFinite(v)) {
+          return `<c r="${ref}" s="${s}"><v>${v}</v></c>`;
+        }
+        return `<c r="${ref}" t="inlineStr" s="${s}"><is><t>${xmlEsc(v)}</t></is></c>`;
+      }).join('');
+      const ht = rObj.h ? ` ht="${rObj.h}" customHeight="1"` : '';
+      return `<row r="${rNum}"${ht}>${cells}</row>`;
+    }).join('');
+    const mergeXml = merges && merges.length
+      ? `<mergeCells count="${merges.length}">${merges.map(m => `<mergeCell ref="${m}"/>`).join('')}</mergeCells>`
+      : '';
+    const drawXml = drawingRid ? `<drawing r:id="${drawingRid}"/>` : '';
+    return `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>` +
+      `<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">` +
+      `<cols>${colsXml}</cols><sheetData>${rowsXml}</sheetData>${mergeXml}${drawXml}</worksheet>`;
+  }
+
+  function makeScatterChartXml(title, xTitle, yTitle, seriesList) {
+    const serXml = seriesList.map((sr, i) =>
+      `<c:ser>` +
+      `<c:idx val="${i}"/><c:order val="${i}"/>` +
+      `<c:tx><c:v>${xmlEsc(sr.name)}</c:v></c:tx>` +
+      `<c:spPr><a:ln w="25400"><a:solidFill><a:srgbClr val="${sr.color}"/></a:solidFill></a:ln></c:spPr>` +
+      `<c:marker><c:symbol val="${sr.marker || 'none'}"/><c:size val="5"/></c:marker>` +
+      `<c:xVal><c:numRef><c:f>${xmlEsc(sr.xRef)}</c:f></c:numRef></c:xVal>` +
+      `<c:yVal><c:numRef><c:f>${xmlEsc(sr.yRef)}</c:f></c:numRef></c:yVal>` +
+      `<c:smooth val="0"/>` +
+      `</c:ser>`
+    ).join('');
+    return `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>` +
+      `<c:chartSpace xmlns:c="http://schemas.openxmlformats.org/drawingml/2006/chart" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">` +
+      `<c:lang val="id-ID"/>` +
+      `<c:chart>` +
+      `<c:title><c:tx><c:rich><a:bodyPr/><a:lstStyle/><a:p><a:pPr><a:defRPr sz="1150" b="1"><a:solidFill><a:srgbClr val="1F2937"/></a:solidFill></a:defRPr></a:pPr><a:r><a:rPr lang="id-ID" sz="1150" b="1"/><a:t>${xmlEsc(title)}</a:t></a:r></a:p></c:rich></c:tx><c:overlay val="0"/></c:title>` +
+      `<c:autoTitleDeleted val="0"/>` +
+      `<c:plotArea><c:layout/>` +
+      `<c:scatterChart><c:scatterStyle val="lineMarker"/><c:varyColors val="0"/>${serXml}<c:axId val="1001"/><c:axId val="1002"/></c:scatterChart>` +
+      `<c:valAx><c:axId val="1001"/><c:scaling><c:orientation val="minMax"/></c:scaling><c:delete val="0"/><c:axPos val="b"/>` +
+      `<c:majorGridlines><c:spPr><a:ln w="9525"><a:solidFill><a:srgbClr val="E5E7EB"/></a:solidFill></a:ln></c:spPr></c:majorGridlines>` +
+      `<c:title><c:tx><c:rich><a:bodyPr/><a:lstStyle/><a:p><a:r><a:rPr lang="id-ID" sz="950"/><a:t>${xmlEsc(xTitle)}</a:t></a:r></a:p></c:rich></c:tx><c:overlay val="0"/></c:title>` +
+      `<c:majorTickMark val="out"/><c:minorTickMark val="none"/><c:tickLblPos val="nextTo"/><c:crossAx val="1002"/><c:crosses val="autoZero"/><c:crossBetween val="between"/></c:valAx>` +
+      `<c:valAx><c:axId val="1002"/><c:scaling><c:orientation val="minMax"/></c:scaling><c:delete val="0"/><c:axPos val="l"/>` +
+      `<c:majorGridlines><c:spPr><a:ln w="9525"><a:solidFill><a:srgbClr val="E5E7EB"/></a:solidFill></a:ln></c:spPr></c:majorGridlines>` +
+      `<c:title><c:tx><c:rich><a:bodyPr rot="-5400000"/><a:lstStyle/><a:p><a:r><a:rPr lang="id-ID" sz="950"/><a:t>${xmlEsc(yTitle)}</a:t></a:r></a:p></c:rich></c:tx><c:overlay val="0"/></c:title>` +
+      `<c:majorTickMark val="out"/><c:minorTickMark val="none"/><c:tickLblPos val="nextTo"/><c:crossAx val="1001"/><c:crosses val="autoZero"/><c:crossBetween val="between"/></c:valAx>` +
+      `</c:plotArea>` +
+      `<c:legend><c:legendPos val="b"/><c:overlay val="0"/></c:legend>` +
+      `<c:plotVisOnly val="1"/><c:dispBlanksAs val="gap"/>` +
+      `</c:chart>` +
+      `<c:spPr><a:solidFill><a:srgbClr val="FFFFFF"/></a:solidFill><a:ln w="9525"><a:solidFill><a:srgbClr val="D1D5DB"/></a:solidFill></a:ln></c:spPr>` +
+      `</c:chartSpace>`;
+  }
+
+  function makeDrawingXml(anchors) {
+    const body = anchors.map((a, i) =>
+      `<xdr:twoCellAnchor>` +
+      `<xdr:from><xdr:col>${a.c0}</xdr:col><xdr:colOff>0</xdr:colOff><xdr:row>${a.r0}</xdr:row><xdr:rowOff>0</xdr:rowOff></xdr:from>` +
+      `<xdr:to><xdr:col>${a.c1}</xdr:col><xdr:colOff>0</xdr:colOff><xdr:row>${a.r1}</xdr:row><xdr:rowOff>0</xdr:rowOff></xdr:to>` +
+      `<xdr:graphicFrame macro="">` +
+      `<xdr:nvGraphicFramePr><xdr:cNvPr id="${i+2}" name="Chart ${i+1}"/><xdr:cNvGraphicFramePr/></xdr:nvGraphicFramePr>` +
+      `<xdr:xfrm><a:off x="0" y="0"/><a:ext cx="0" cy="0"/></xdr:xfrm>` +
+      `<a:graphic><a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/chart">` +
+      `<c:chart xmlns:c="http://schemas.openxmlformats.org/drawingml/2006/chart" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" r:id="rId${i+1}"/>` +
+      `</a:graphicData></a:graphic>` +
+      `</xdr:graphicFrame><xdr:clientData/>` +
+      `</xdr:twoCellAnchor>`
+    ).join('');
+    return `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>` +
+      `<xdr:wsDr xmlns:xdr="http://schemas.openxmlformats.org/drawingml/2006/spreadsheetDrawing" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main">${body}</xdr:wsDr>`;
+  }
+
+  function makeDrawingRelsXml(chartTargets) {
+    const body = chartTargets.map((t, i) =>
+      `<Relationship Id="rId${i+1}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/chart" Target="../charts/${t}"/>`
+    ).join('');
+    return `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>` +
+      `<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">${body}</Relationships>`;
+  }
+
+  function exportXLSX() {
     const s = state.sim;
-    const fmtMode = document.getElementById('selCsvFmt').value; // 'id' | 'en'
+    const baseCfg = {
+      alloyKey: state.alloyKey, moldKey: state.moldKey,
+      Tpour: state.Tpour, vGate: state.vGate,
+      kCool: state.kCool, riserRatio: state.riserRatio, Tmold: state.Tmold
+    };
+    const T = (v, st = 4) => ({ v, s: st });
+    const H = (v) => ({ v, s: 3 });
+    const SEC = (v) => ({ v, s: 2 });
+
+    // --- SHEET 1: RINGKASAN ---
+    const sh1Rows = [
+      { cells: [{ v: 'LAPORAN SIMULASI 3D SAND CASTING VELG ALUMINIUM-MAGNESIUM', s: 1 }], h: 26 },
+      { cells: [T(`Tanggal Ekspor: ${new Date().toLocaleString('id-ID')}  |  Paduan: ${s.al.name}  |  Cetakan: ${s.md.name}`, 0)] },
+      { cells: [] },
+      { cells: [SEC('1. PARAMETER INPUT SIMULASI'), SEC(''), SEC(''), SEC('')], h: 20 },
+      { cells: [H('Parameter'), H('Nilai'), H('Satuan'), H('Keterangan')] },
+      { cells: [T('Paduan Logam'), T(s.al.name), T('-'), T(`Tliq = ${s.al.Tliq} °C | Tsol = ${s.al.Tsol} °C`)] },
+      { cells: [T('Rentang Pembekuan (Mushy Zone)'), T(s.al.Tliq - s.al.Tsol, 8), T('°C'), T('Tliq − Tsol')] },
+      { cells: [T('Kondisi Cetakan Pasir'), T(s.md.name), T('-'), T(`b_s = ${Math.round(s.b_base)} J/(m²·K·s^0.5)`)] },
+      { cells: [T('Suhu Tuang (T_pour)'), T(s.Tp, 8), T('°C'), T(`Superheat = +${Math.round(s.superheat)} °C`)] },
+      { cells: [T('Kecepatan Aliran Gate (v_gate)'), T(s.vg, 5), T('m/s'), T(`Batas kritis Al-Mg ≈ ${s.al.vCrit.toFixed(2)} m/s`)] },
+      { cells: [T('Faktor Laju Pendinginan (k_cool)'), T(state.kCool, 5), T('×'), T('Pengali daya serap panas cetakan')] },
+      { cells: [T('Rasio Ukuran Riser (vs Hub)'), T(state.riserRatio, 5), T('×'), T('Syarat Chvorinov: ≥ 1,20×')] },
+      { cells: [T('Suhu Awal Cetakan (T_mold)'), T(s.Tm, 8), T('°C'), T('Suhu awal cetakan pasir')] },
+      { cells: [] },
+      { cells: [SEC('2. RINGKASAN HIDRAULIKA & KUALITAS CORAN'), SEC(''), SEC(''), SEC('')], h: 20 },
+      { cells: [H('Metrik'), H('Nilai'), H('Satuan'), H('Status / Keterangan')] },
+      { cells: [T('Volume Total Logam Cair'), T(Number(s.totalVol_L.toFixed(2)), 5), T('L'), T('Velg + gating + riser')] },
+      { cells: [T('Debit Aliran (Q)'), T(Number(s.Q_Ls.toFixed(3)), 7), T('L/s'), T('3× bottom ingate')] },
+      { cells: [T('Waktu Pengisian (t_fill)'), T(Number(s.tFill.toFixed(2)), 5), T('s'), T('Total waktu isi rongga cetak')] },
+      { cells: [T('Bilangan Reynolds (Re)'), T(Math.round(s.Re), 8), T('-'), T(s.Re > 12000 ? 'Turbulen Tinggi' : (s.Re > 8500 ? 'Transisi' : 'Terkendali'))] },
+      { cells: [T('Bilangan Froude (Fr)'), T(Number(s.Fr.toFixed(2)), 5), T('-'), T(s.Fr > 1.2 ? 'Percikan Kuat' : 'Aliran Stabil')] },
+      { cells: [T('Konstanta Cetakan (Cm)'), T(Number(s.Cm_cm2.toFixed(2)), 5), T('s/cm²'), T('Aturan Chvorinov')] },
+      { cells: [T('Margin Waktu Riser vs Hub'), T(Number(s.riserMargin.toFixed(1)), 6), T('s'), T(s.riserMargin >= 35 ? 'Solidifikasi terarah aman' : 'Periksa risiko shrinkage hub')] },
+      { cells: [T('Skor Kualitas Coran'), T(s.score, 8), T('/100'), T(s.score >= 85 ? 'Sangat Baik' : (s.score >= 70 ? 'Baik' : (s.score >= 50 ? 'Perlu Optimasi' : 'Risiko Cacat Tinggi')))] },
+      { cells: [] },
+      { cells: [SEC('3. SOLIDIFIKASI & MIKROSTRUKTUR PER ZONA (CHVORINOV)'), SEC(''), SEC(''), SEC(''), SEC(''), SEC(''), SEC('')], h: 20 },
+      { cells: [H('Zona'), H('Modulus (cm)'), H('t Beku (s)'), H('t Liquidus (s)'), H('t Solidus (s)'), H('dT/dt (°C/s)'), H('SDAS (µm)')] },
+      ...['flange', 'rim', 'spoke', 'hub', 'riser', 'gate'].map(k => {
+        const z = s.zones[k];
+        return { cells: [T(z.label), T(Number(z.M.toFixed(2)), 5), T(Number(z.ts.toFixed(1)), 6), T(Number(z.tL.toFixed(1)), 6), T(Number(z.tS.toFixed(1)), 6), T(Number(z.dTdt.toFixed(3)), 7), T(Number(z.sdas.toFixed(1)), 6)] };
+      }),
+      { cells: [] },
+      { cells: [SEC('4. DIAGNOSIS RISIKO CACAT'), SEC(''), SEC(''), SEC(''), SEC(''), SEC(''), SEC('')], h: 20 },
+      { cells: [H('Tingkat'), H('Penjelasan Analisis'), H(''), H(''), H(''), H(''), H('')] },
+      ...s.diags.map(d => ({
+        cells: [T(d.level === 'bad' ? 'RISIKO TINGGI' : (d.level === 'warn' ? 'WASPADA' : 'AMAN')), T(stripHtml(d.text))]
+      }))
+    ];
+    const sh1Merges = ['A1:G1', 'A2:G2', 'A4:D4', 'A15:D15', 'A26:G26', 'A35:G35', 'B36:G36'];
+    s.diags.forEach((_, idx) => sh1Merges.push(`B${37 + idx}:G${37 + idx}`));
+
+    // --- SHEET 2: KURVA PENDINGINAN ---
+    const sh2Rows = [
+      { cells: [H('Waktu (s)'), H('T Flange (°C)'), H('T Rim (°C)'), H('T Spoke (°C)'), H('T Hub (°C)'), H('T Riser (°C)'), H('T Gate (°C)'), H('fs Hub'), H('fs Rim'), H('fs Spoke')], h: 22 }
+    ];
+    // Thin sample to ~180 crisp points for snappy Excel charts
+    const step = Math.max(1, Math.floor(s.history.length / 180));
+    for (let i = 0; i < s.history.length; i += step) {
+      const r = s.history[i];
+      sh2Rows.push({ cells: [
+        T(Number(r.t.toFixed(2)), 5),
+        T(Number(r.flange.toFixed(2)), 5), T(Number(r.rim.toFixed(2)), 5),
+        T(Number(r.spoke.toFixed(2)), 5), T(Number(r.hub.toFixed(2)), 5),
+        T(Number(r.riser.toFixed(2)), 5), T(Number(r.gate.toFixed(2)), 5),
+        T(Number(r.fs_hub.toFixed(3)), 7), T(Number(r.fs_rim.toFixed(3)), 7),
+        T(Number(r.fs_spoke.toFixed(3)), 7)
+      ]});
+    }
+    const nHist = sh2Rows.length;
+
+    // --- SHEET 3: PENGARUH PARAMETER & HUBUNGAN VARIABEL ---
+    const sweepTp = [660, 680, 700, 720, 740, 760, 780, 800];
+    const sweepV  = [0.20, 0.30, 0.40, 0.50, 0.65, 0.80, 0.95, 1.10];
+    const sweepK  = [0.60, 0.80, 1.00, 1.25, 1.50, 1.80, 2.10, 2.40];
+
+    const sh3Rows = [
+      { cells: [{ v: 'ANALISIS PENGARUH & HUBUNGAN ANTAR PARAMETER (VARIASI OTOMATIS DARI KONDISI AKTIF)', s: 1 }], h: 25 },
+      { cells: [] },
+      // Row 3..12: Tabel A (T_pour)
+      { cells: [SEC('A. PENGARUH SUHU TUANG (T_pour) — Variabel Lain Tetap'), SEC(''), SEC(''), SEC(''), SEC(''), SEC(''), SEC('')], h: 20 },
+      { cells: [H('T_pour (°C)'), H('Superheat (°C)'), H('Cm (s/cm²)'), H('t Beku Hub (s)'), H('t Beku Rim (s)'), H('SDAS Hub (µm)'), H('Skor')] }
+    ];
+    for (const tp of sweepTp) {
+      const m = solveSimulation({ ...baseCfg, Tpour: tp });
+      sh3Rows.push({ cells: [
+        T(tp, 8), T(Math.round(m.superheat), 8), T(Number(m.Cm_cm2.toFixed(1)), 6),
+        T(Number(m.zones.hub.ts.toFixed(1)), 6), T(Number(m.zones.rim.ts.toFixed(1)), 6),
+        T(Number(m.zones.hub.sdas.toFixed(1)), 6), T(m.score, 8)
+      ]});
+    }
+    const rTpStart = 5, rTpEnd = 4 + sweepTp.length;
+
+    sh3Rows.push({ cells: [] });
+    sh3Rows.push({ cells: [SEC('B. PENGARUH KECEPATAN ALIRAN GATE (v_gate) — Variabel Lain Tetap'), SEC(''), SEC(''), SEC(''), SEC(''), SEC(''), SEC('')], h: 20 });
+    sh3Rows.push({ cells: [H('v_gate (m/s)'), H('Debit Q (L/s)'), H('Waktu Isi (s)'), H('Reynolds (Re)'), H('Froude (Fr)'), H('Status Aliran'), H('Skor')] });
+    const rVStart = sh3Rows.length + 1;
+    for (const vg of sweepV) {
+      const m = solveSimulation({ ...baseCfg, vGate: vg });
+      sh3Rows.push({ cells: [
+        T(Number(vg.toFixed(2)), 5), T(Number(m.Q_Ls.toFixed(3)), 7), T(Number(m.tFill.toFixed(2)), 5),
+        T(Math.round(m.Re), 8), T(Number(m.Fr.toFixed(2)), 5),
+        T(m.isTurb ? 'Turbulen' : (m.isTrans ? 'Transisi' : 'Aman')), T(m.score, 8)
+      ]});
+    }
+    const rVEnd = sh3Rows.length;
+
+    sh3Rows.push({ cells: [] });
+    sh3Rows.push({ cells: [SEC('C. PENGARUH LAJU PENDINGINAN (k_cool) — Variabel Lain Tetap'), SEC(''), SEC(''), SEC(''), SEC(''), SEC(''), SEC('')], h: 20 });
+    sh3Rows.push({ cells: [H('k_cool (×)'), H('b_s Cetakan'), H('t Beku Hub (s)'), H('t Beku Rim (s)'), H('dT/dt Hub (°C/s)'), H('SDAS Hub (µm)'), H('Skor')] });
+    const rKStart = sh3Rows.length + 1;
+    for (const kc of sweepK) {
+      const m = solveSimulation({ ...baseCfg, kCool: kc });
+      sh3Rows.push({ cells: [
+        T(Number(kc.toFixed(2)), 5), T(Math.round(m.b_base), 8),
+        T(Number(m.zones.hub.ts.toFixed(1)), 6), T(Number(m.zones.rim.ts.toFixed(1)), 6),
+        T(Number(m.zones.hub.dTdt.toFixed(3)), 7), T(Number(m.zones.hub.sdas.toFixed(1)), 6), T(m.score, 8)
+      ]});
+    }
+    const rKEnd = sh3Rows.length;
+
+    sh3Rows.push({ cells: [] });
+    sh3Rows.push({ cells: [SEC('D. MATRIKS HUBUNGAN ANTAR PARAMETER (PENGARUH APA TERHADAP APA)'), SEC(''), SEC(''), SEC(''), SEC(''), SEC(''), SEC('')], h: 20 });
+    sh3Rows.push({ cells: [H('Parameter Diubah'), H('Mempengaruhi'), H('Arah'), H('Penjelasan Fisika / Metalurgi (Untuk BAB IV)'), H(''), H(''), H('')] });
+    const rels = [
+      ['Suhu Tuang (T_pour) ↑', 'Superheat & Fluiditas', 'Positif (+)', 'Logam lebih encer, risiko misrun/cold shut di flange tipis turun.'],
+      ['Suhu Tuang (T_pour) ↑', 't_solidifikasi & Cm', 'Positif (+)', 'Energi panas total naik sehingga waktu beku hub & rim makin lama (butir lebih kasar).'],
+      ['Suhu Tuang (T_pour) ↑', 'Porositas Gas H₂', 'Positif (+)', 'Paduan Al-Mg menyerap hidrogen lebih banyak pada suhu tinggi (>760°C).'],
+      ['Kecepatan Aliran (v_gate) ↑', 'Waktu Isi (t_fill)', 'Negatif (−)', 'Debit Q = A × v naik sehingga rongga cepat penuh sebelum logam keburu membeku.'],
+      ['Kecepatan Aliran (v_gate) ↑', 'Reynolds (Re) & Froude (Fr)', 'Positif (+)', 'Jika v_gate > 0,5 m/s (batas Campbell Al), memicu turbulensi & oksida bifilm MgO.'],
+      ['Laju Pendinginan (k_cool) ↑', 'Waktu Beku (t_s)', 'Negatif (−)', 'Daya serap panas cetakan (b_s) naik sehingga panas lebih cepat keluar ke pasir/chill.'],
+      ['Laju Pendinginan (k_cool) ↑', 'dT/dt (°C/s)', 'Positif (+)', 'Durasi melewati zona mushy (Tliq–Tsol) semakin singkat.'],
+      ['Laju Pendinginan (dT/dt) ↑', 'Ukuran SDAS (µm)', 'Negatif (−)', 'SDAS = 39·(dT/dt)^−0,33 mengecil → struktur dendrit halus & kekuatan tarik meningkat.'],
+      ['Rasio Riser (vs Hub) ↑', 'Margin t_s Riser − Hub', 'Positif (+)', 'Syarat Chvorinov (≥1,20×): riser membeku paling akhir agar menyuplai susut hub.'],
+      ['Suhu Awal Cetakan (T_mold) ↑', 'Waktu Beku (t_s)', 'Positif (+)', 'Selisih suhu logam–cetakan mengecil, laju perpindahan panas melambat.']
+    ];
+    const rRelStart = sh3Rows.length + 1;
+    for (const [a, b, c, d] of rels) {
+      sh3Rows.push({ cells: [T(a), T(b), T(c), T(d)], h: 20 });
+    }
+    const sh3Merges = [
+      'A1:P1', 'A3:G3',
+      `A${rVStart - 2}:G${rVStart - 2}`,
+      `A${rKStart - 2}:G${rKStart - 2}`,
+      `A${rRelStart - 2}:G${rRelStart - 2}`,
+      `D${rRelStart - 1}:G${rRelStart - 1}`
+    ];
+    rels.forEach((_, i) => sh3Merges.push(`D${rRelStart + i}:G${rRelStart + i}`));
+
+    // --- CHARTS XML ---
+    const chart1 = makeScatterChartXml(
+      'Kurva Pendinginan Termokopel (Suhu vs Waktu)', 'Waktu (s)', 'Suhu (°C)', [
+        { name: 'T Flange', color: '22C55E', xRef: `'Kurva Pendinginan'!$A$2:$A$${nHist}`, yRef: `'Kurva Pendinginan'!$B$2:$B$${nHist}` },
+        { name: 'T Rim',    color: '38BDF8', xRef: `'Kurva Pendinginan'!$A$2:$A$${nHist}`, yRef: `'Kurva Pendinginan'!$C$2:$C$${nHist}` },
+        { name: 'T Spoke',  color: 'F59E0B', xRef: `'Kurva Pendinginan'!$A$2:$A$${nHist}`, yRef: `'Kurva Pendinginan'!$D$2:$D$${nHist}` },
+        { name: 'T Hub',    color: 'EF4444', xRef: `'Kurva Pendinginan'!$A$2:$A$${nHist}`, yRef: `'Kurva Pendinginan'!$E$2:$E$${nHist}` },
+        { name: 'T Riser',  color: 'A855F7', xRef: `'Kurva Pendinginan'!$A$2:$A$${nHist}`, yRef: `'Kurva Pendinginan'!$F$2:$F$${nHist}` }
+      ]
+    );
+    const chart2 = makeScatterChartXml(
+      'Fraksi Padat (fs) vs Waktu', 'Waktu (s)', 'Fraksi Padat (0–1)', [
+        { name: 'fs Hub',   color: 'EF4444', xRef: `'Kurva Pendinginan'!$A$2:$A$${nHist}`, yRef: `'Kurva Pendinginan'!$H$2:$H$${nHist}` },
+        { name: 'fs Rim',   color: '38BDF8', xRef: `'Kurva Pendinginan'!$A$2:$A$${nHist}`, yRef: `'Kurva Pendinginan'!$I$2:$I$${nHist}` },
+        { name: 'fs Spoke', color: 'F59E0B', xRef: `'Kurva Pendinginan'!$A$2:$A$${nHist}`, yRef: `'Kurva Pendinginan'!$J$2:$J$${nHist}` }
+      ]
+    );
+    const chart3 = makeScatterChartXml(
+      'Pengaruh Suhu Tuang terhadap Waktu Beku Hub & Rim', 'Suhu Tuang T_pour (°C)', 'Waktu Beku (s)', [
+        { name: 't Beku Hub', color: 'EF4444', marker: 'circle', xRef: `'Pengaruh Parameter'!$A$${rTpStart}:$A$${rTpEnd}`, yRef: `'Pengaruh Parameter'!$D$${rTpStart}:$D$${rTpEnd}` },
+        { name: 't Beku Rim', color: '38BDF8', marker: 'circle', xRef: `'Pengaruh Parameter'!$A$${rTpStart}:$A$${rTpEnd}`, yRef: `'Pengaruh Parameter'!$E$${rTpStart}:$E$${rTpEnd}` }
+      ]
+    );
+    const chart4 = makeScatterChartXml(
+      'Pengaruh Kecepatan Aliran (v_gate) terhadap Reynolds (Re)', 'v_gate (m/s)', 'Bilangan Reynolds (Re)', [
+        { name: 'Reynolds (Re)', color: 'D97706', marker: 'circle', xRef: `'Pengaruh Parameter'!$A$${rVStart}:$A$${rVEnd}`, yRef: `'Pengaruh Parameter'!$D$${rVStart}:$D$${rVEnd}` }
+      ]
+    );
+    const chart5 = makeScatterChartXml(
+      'Pengaruh Laju Pendinginan (k_cool) terhadap SDAS Hub', 'k_cool (×)', 'SDAS Hub (µm)', [
+        { name: 'SDAS Hub (µm)', color: '16A34A', marker: 'circle', xRef: `'Pengaruh Parameter'!$A$${rKStart}:$A$${rKEnd}`, yRef: `'Pengaruh Parameter'!$F$${rKStart}:$F$${rKEnd}` }
+      ]
+    );
+
+    const stylesXml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>` +
+      `<styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">` +
+      `<numFmts count="4">` +
+      `<numFmt numFmtId="164" formatCode="0.00"/>` +
+      `<numFmt numFmtId="165" formatCode="0.0"/>` +
+      `<numFmt numFmtId="166" formatCode="0.000"/>` +
+      `<numFmt numFmtId="167" formatCode="#,##0"/>` +
+      `</numFmts>` +
+      `<fonts count="4">` +
+      `<font><sz val="10"/><color rgb="FF1F2937"/><name val="Calibri"/></font>` +
+      `<font><b/><sz val="13"/><color rgb="FF111827"/><name val="Calibri"/></font>` +
+      `<font><b/><sz val="10"/><color rgb="FF111827"/><name val="Calibri"/></font>` +
+      `<font><b/><sz val="10"/><color rgb="FFFFFFFF"/><name val="Calibri"/></font>` +
+      `</fonts>` +
+      `<fills count="4">` +
+      `<fill><patternFill patternType="none"/></fill>` +
+      `<fill><patternFill patternType="gray125"/></fill>` +
+      `<fill><patternFill patternType="solid"><fgColor rgb="FFE5E7EB"/></patternFill></fill>` +
+      `<fill><patternFill patternType="solid"><fgColor rgb="FF1F2937"/></patternFill></fill>` +
+      `</fills>` +
+      `<borders count="2">` +
+      `<border><left/><right/><top/><bottom/><diagonal/></border>` +
+      `<border><left style="thin"><color rgb="FFD1D5DB"/></left><right style="thin"><color rgb="FFD1D5DB"/></right><top style="thin"><color rgb="FFD1D5DB"/></top><bottom style="thin"><color rgb="FFD1D5DB"/></bottom><diagonal/></border>` +
+      `</borders>` +
+      `<cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>` +
+      `<cellXfs count="9">` +
+      `<xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/>` +
+      `<xf numFmtId="0" fontId="1" fillId="0" borderId="0" xfId="0" applyFont="1"><alignment vertical="center"/></xf>` +
+      `<xf numFmtId="0" fontId="2" fillId="2" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1"><alignment vertical="center"/></xf>` +
+      `<xf numFmtId="0" fontId="3" fillId="3" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1"><alignment vertical="center" wrapText="1"/></xf>` +
+      `<xf numFmtId="0" fontId="0" fillId="0" borderId="1" xfId="0" applyBorder="1"><alignment vertical="center" wrapText="1"/></xf>` +
+      `<xf numFmtId="164" fontId="0" fillId="0" borderId="1" xfId="0" applyNumberFormat="1" applyBorder="1"><alignment horizontal="right" vertical="center"/></xf>` +
+      `<xf numFmtId="165" fontId="0" fillId="0" borderId="1" xfId="0" applyNumberFormat="1" applyBorder="1"><alignment horizontal="right" vertical="center"/></xf>` +
+      `<xf numFmtId="166" fontId="0" fillId="0" borderId="1" xfId="0" applyNumberFormat="1" applyBorder="1"><alignment horizontal="right" vertical="center"/></xf>` +
+      `<xf numFmtId="167" fontId="0" fillId="0" borderId="1" xfId="0" applyNumberFormat="1" applyBorder="1"><alignment horizontal="right" vertical="center"/></xf>` +
+      `</cellXfs>` +
+      `</styleSheet>`;
+
+    const contentTypes = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>` +
+      `<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">` +
+      `<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>` +
+      `<Default Extension="xml" ContentType="application/xml"/>` +
+      `<Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/>` +
+      `<Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/>` +
+      `<Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>` +
+      `<Override PartName="/xl/worksheets/sheet2.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>` +
+      `<Override PartName="/xl/worksheets/sheet3.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>` +
+      `<Override PartName="/xl/drawings/drawing1.xml" ContentType="application/vnd.openxmlformats-officedocument.drawing+xml"/>` +
+      `<Override PartName="/xl/drawings/drawing2.xml" ContentType="application/vnd.openxmlformats-officedocument.drawing+xml"/>` +
+      `<Override PartName="/xl/charts/chart1.xml" ContentType="application/vnd.openxmlformats-officedocument.drawingml.chart+xml"/>` +
+      `<Override PartName="/xl/charts/chart2.xml" ContentType="application/vnd.openxmlformats-officedocument.drawingml.chart+xml"/>` +
+      `<Override PartName="/xl/charts/chart3.xml" ContentType="application/vnd.openxmlformats-officedocument.drawingml.chart+xml"/>` +
+      `<Override PartName="/xl/charts/chart4.xml" ContentType="application/vnd.openxmlformats-officedocument.drawingml.chart+xml"/>` +
+      `<Override PartName="/xl/charts/chart5.xml" ContentType="application/vnd.openxmlformats-officedocument.drawingml.chart+xml"/>` +
+      `</Types>`;
+
+    const rootRels = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>` +
+      `<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">` +
+      `<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/>` +
+      `</Relationships>`;
+
+    const workbookXml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>` +
+      `<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">` +
+      `<sheets>` +
+      `<sheet name="Ringkasan" sheetId="1" r:id="rId1"/>` +
+      `<sheet name="Kurva Pendinginan" sheetId="2" r:id="rId2"/>` +
+      `<sheet name="Pengaruh Parameter" sheetId="3" r:id="rId3"/>` +
+      `</sheets></workbook>`;
+
+    const wbRels = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>` +
+      `<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">` +
+      `<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/>` +
+      `<Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet2.xml"/>` +
+      `<Relationship Id="rId3" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet3.xml"/>` +
+      `<Relationship Id="rId4" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/>` +
+      `</Relationships>`;
+
+    const sheetDrawRel = (d) => `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>` +
+      `<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">` +
+      `<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/drawing" Target="../drawings/${d}"/>` +
+      `</Relationships>`;
+
+    const files = [
+      { name: '[Content_Types].xml', data: contentTypes },
+      { name: '_rels/.rels', data: rootRels },
+      { name: 'xl/workbook.xml', data: workbookXml },
+      { name: 'xl/_rels/workbook.xml.rels', data: wbRels },
+      { name: 'xl/styles.xml', data: stylesXml },
+      { name: 'xl/worksheets/sheet1.xml', data: makeSheetXml(sh1Rows, [30, 16, 12, 14, 14, 14, 14], sh1Merges, null) },
+      { name: 'xl/worksheets/sheet2.xml', data: makeSheetXml(sh2Rows, [12, 13, 13, 13, 13, 13, 13, 11, 11, 11], [], 'rId1') },
+      { name: 'xl/worksheets/sheet3.xml', data: makeSheetXml(sh3Rows, [24, 18, 13, 15, 15, 15, 12], sh3Merges, 'rId1') },
+      { name: 'xl/worksheets/_rels/sheet2.xml.rels', data: sheetDrawRel('drawing1.xml') },
+      { name: 'xl/worksheets/_rels/sheet3.xml.rels', data: sheetDrawRel('drawing2.xml') },
+      { name: 'xl/drawings/drawing1.xml', data: makeDrawingXml([{ c0: 11, r0: 1, c1: 21, r1: 20 }, { c0: 11, r0: 21, c1: 21, r1: 38 }]) },
+      { name: 'xl/drawings/_rels/drawing1.xml.rels', data: makeDrawingRelsXml(['chart1.xml', 'chart2.xml']) },
+      { name: 'xl/drawings/drawing2.xml', data: makeDrawingXml([{ c0: 8, r0: 2, c1: 16, r1: 16 }, { c0: 8, r0: 17, c1: 16, r1: 31 }, { c0: 8, r0: 32, c1: 16, r1: 46 }]) },
+      { name: 'xl/drawings/_rels/drawing2.xml.rels', data: makeDrawingRelsXml(['chart3.xml', 'chart4.xml', 'chart5.xml']) },
+      { name: 'xl/charts/chart1.xml', data: chart1 },
+      { name: 'xl/charts/chart2.xml', data: chart2 },
+      { name: 'xl/charts/chart3.xml', data: chart3 },
+      { name: 'xl/charts/chart4.xml', data: chart4 },
+      { name: 'xl/charts/chart5.xml', data: chart5 }
+    ];
+
+    const blob = buildZip(files);
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `casting_velg_${state.alloyKey}_T${state.Tpour}_v${state.vGate}_k${state.kCool}.xlsx`;
+    a.click();
+    URL.revokeObjectURL(url);
+  }
+
+  function exportCSV(fmtMode) {
+    const s = state.sim;
     const isID = fmtMode === 'id';
     const delim = isID ? ';' : ',';
     const fmtNum = (n, d = 2) => {
       const str = Number(n).toFixed(d);
       return isID ? str.replace('.', ',') : str;
     };
-    const stripHtml = (txt) => txt
-      .replace(/<[^>]+>/g, '')
-      .replace(/&amp;/g, '&')
-      .replace(/&lt;/g, '<')
-      .replace(/&gt;/g, '>')
-      .replace(/\s+/g, ' ')
-      .trim();
     const esc = (v) => {
       const str = String(v ?? '');
-      if (str.includes(delim) || str.includes('"') || str.includes('\n')) {
-        return '"' + str.replace(/"/g, '""') + '"';
-      }
+      if (str.includes(delim) || str.includes('"') || str.includes('\n')) return '"' + str.replace(/"/g, '""') + '"';
       return str;
     };
     const row = (arr) => arr.map(esc).join(delim);
-    const nowStr = new Date().toLocaleString('id-ID');
-
     const lines = [
       `sep=${delim}`,
       row(['LAPORAN SIMULASI 3D SAND CASTING VELG ALUMINIUM-MAGNESIUM']),
-      row(['Tanggal Ekspor', nowStr]),
+      row(['Tanggal Ekspor', new Date().toLocaleString('id-ID')]),
       '',
       row(['1. PARAMETER INPUT SIMULASI']),
       row(['Parameter', 'Nilai', 'Satuan', 'Keterangan']),
       row(['Paduan Logam', s.al.name, '-', `Tliq = ${s.al.Tliq} °C | Tsol = ${s.al.Tsol} °C`]),
-      row(['Rentang Pembekuan (Mushy Zone)', fmtNum(s.al.Tliq - s.al.Tsol, 0), '°C', 'Tliq - Tsol']),
-      row(['Kondisi Cetakan Pasir', s.md.name, '-', `b_s = ${fmtNum(s.b_base, 0)} J/(m²·K·s^0.5)`]),
       row(['Suhu Tuang (T_pour)', fmtNum(s.Tp, 0), '°C', `Superheat = +${fmtNum(s.superheat, 0)} °C`]),
       row(['Kecepatan Aliran Gate (v_gate)', fmtNum(s.vg, 2), 'm/s', `Batas kritis Al-Mg ≈ ${fmtNum(s.al.vCrit, 2)} m/s`]),
       row(['Faktor Laju Pendinginan (k_cool)', fmtNum(state.kCool, 2), '×', 'Pengali daya serap panas cetakan']),
       row(['Rasio Ukuran Riser (vs Hub)', fmtNum(state.riserRatio, 2), '×', 'Syarat Chvorinov: ≥ 1,20×']),
-      row(['Suhu Awal Cetakan (T_mold)', fmtNum(s.Tm, 0), '°C', 'Suhu awal green sand']),
+      row(['Suhu Awal Cetakan (T_mold)', fmtNum(s.Tm, 0), '°C', 'Suhu awal cetakan']),
       '',
-      row(['2. RINGKASAN HIDRAULIKA & KUALITAS CORAN']),
-      row(['Metrik', 'Nilai', 'Satuan', 'Status / Keterangan']),
-      row(['Volume Total Logam Cair', fmtNum(s.totalVol_L, 2), 'L', 'Velg + gating + riser']),
-      row(['Debit Aliran (Q)', fmtNum(s.Q_Ls, 3), 'L/s', '3× bottom ingate']),
-      row(['Waktu Pengisian (t_fill)', fmtNum(s.tFill, 2), 's', 'Total waktu isi rongga cetak']),
-      row(['Bilangan Reynolds (Re)', fmtNum(s.Re, 0), '-', s.Re > 12000 ? 'Turbulen Tinggi' : (s.Re > 8500 ? 'Transisi' : 'Terkendali')]),
-      row(['Bilangan Froude (Fr)', fmtNum(s.Fr, 2), '-', s.Fr > 1.2 ? 'Percikan Kuat' : 'Aliran Stabil']),
-      row(['Konstanta Cetakan (Cm)', fmtNum(s.Cm_cm2, 2), 's/cm²', 'Persamaan Chvorinov']),
-      row(['Margin Waktu Riser vs Hub', fmtNum(s.riserMargin, 1), 's', s.riserMargin >= 35 ? 'Solidifikasi terarah aman' : 'Perlu cek shrinkage hub']),
-      row(['Skor Kualitas Coran', fmtNum(s.score, 0), '/100', s.score >= 85 ? 'Sangat Baik' : (s.score >= 70 ? 'Baik' : (s.score >= 50 ? 'Perlu Optimasi' : 'Risiko Cacat Tinggi'))]),
-      '',
-      row(['3. RINGKASAN SOLIDIFIKASI & MIKROSTRUKTUR PER ZONA']),
-      row(['Zona', 'Modulus (cm)', 't Solidifikasi (s)', 't Liquidus (s)', 't Solidus (s)', 'Laju Pendinginan (°C/s)', 'Estimasi SDAS (µm)']),
+      row(['2. RINGKASAN HIDRAULIKA & SOLIDIFIKASI']),
+      row(['Zona', 'Modulus (cm)', 't Solidifikasi (s)', 'Laju Pendinginan (°C/s)', 'Estimasi SDAS (µm)']),
       ...['flange', 'rim', 'spoke', 'hub', 'riser', 'gate'].map(k => {
         const z = s.zones[k];
-        return row([
-          z.label,
-          fmtNum(z.M, 2),
-          fmtNum(z.ts, 1),
-          fmtNum(z.tL, 1),
-          fmtNum(z.tS, 1),
-          fmtNum(z.dTdt, 3),
-          fmtNum(z.sdas, 1)
-        ]);
+        return row([z.label, fmtNum(z.M, 2), fmtNum(z.ts, 1), fmtNum(z.dTdt, 3), fmtNum(z.sdas, 1)]);
       }),
       '',
-      row(['4. DIAGNOSIS RISIKO CACAT']),
-      row(['Tingkat', 'Catatan Analisis']),
-      ...s.diags.map(d => row([
-        d.level === 'bad' ? 'RISIKO TINGGI' : (d.level === 'warn' ? 'WASPADA' : 'AMAN'),
-        stripHtml(d.text)
-      ])),
-      '',
-      row(['5. DATA KURVA PENDINGINAN (SUHU & FRAKSI PADAT vs WAKTU)']),
-      row([
-        'Waktu (s)',
-        'T Flange (°C)', 'T Rim (°C)', 'T Spoke (°C)', 'T Hub (°C)', 'T Riser (°C)', 'T Gate (°C)',
-        'fs Flange', 'fs Rim', 'fs Spoke', 'fs Hub', 'fs Riser'
-      ])
+      row(['3. DATA KURVA PENDINGINAN']),
+      row(['Waktu (s)', 'T Flange (°C)', 'T Rim (°C)', 'T Spoke (°C)', 'T Hub (°C)', 'T Riser (°C)', 'T Gate (°C)', 'fs Hub', 'fs Rim'])
     ];
-
     for (const r of s.history) {
-      lines.push(row([
-        fmtNum(r.t, 2),
-        fmtNum(r.flange, 2), fmtNum(r.rim, 2), fmtNum(r.spoke, 2),
-        fmtNum(r.hub, 2), fmtNum(r.riser, 2), fmtNum(r.gate, 2),
-        fmtNum(r.fs_flange, 3), fmtNum(r.fs_rim, 3), fmtNum(r.fs_spoke, 3),
-        fmtNum(r.fs_hub, 3), fmtNum(r.fs_riser, 3)
-      ]));
+      lines.push(row([fmtNum(r.t, 2), fmtNum(r.flange, 2), fmtNum(r.rim, 2), fmtNum(r.spoke, 2), fmtNum(r.hub, 2), fmtNum(r.riser, 2), fmtNum(r.gate, 2), fmtNum(r.fs_hub, 3), fmtNum(r.fs_rim, 3)]));
     }
-
-    const csvText = '\uFEFF' + lines.join('\r\n');
-    const blob = new Blob([csvText], { type: 'text/csv;charset=utf-8;' });
+    const blob = new Blob(['\uFEFF' + lines.join('\r\n')], { type: 'text/csv;charset=utf-8;' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
     a.download = `casting_velg_${state.alloyKey}_T${state.Tpour}_v${state.vGate}_${fmtMode.toUpperCase()}.csv`;
     a.click();
     URL.revokeObjectURL(url);
+  }
+
+  document.getElementById('btnExport').addEventListener('click', () => {
+    const mode = document.getElementById('selCsvFmt').value;
+    if (mode === 'xlsx') exportXLSX();
+    else exportCSV(mode);
+  });
+
+  // =========================================================================
+  // 8c. VIDEO + AUDIO RECORDER (WebM via MediaRecorder)
+  // =========================================================================
+  const rec = {
+    active: false,
+    recorder: null,
+    chunks: [],
+    canvas: document.createElement('canvas'),
+    ctx: null,
+    startTs: 0
+  };
+  rec.ctx = rec.canvas.getContext('2d');
+
+  function formatRecTime(sec) {
+    const m = Math.floor(sec / 60);
+    const s = Math.floor(sec % 60);
+    return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+  }
+
+  function stopRecording() {
+    if (!rec.active || !rec.recorder) return;
+    rec.active = false;
+    rec.recorder.stop();
+    const btn = document.getElementById('btnRec');
+    btn.classList.remove('recording');
+    document.getElementById('lblRec').textContent = 'Rekam';
+  }
+
+  document.getElementById('btnRec').addEventListener('click', () => {
+    if (rec.active) { stopRecording(); return; }
+    if (typeof MediaRecorder === 'undefined' || !rec.canvas.captureStream) {
+      alert('Browser ini belum mendukung perekaman video Canvas (MediaRecorder). Gunakan Chrome atau Edge terbaru.');
+      return;
+    }
+    rec.canvas.width = glCanvas.width;
+    rec.canvas.height = glCanvas.height;
+    const vStream = rec.canvas.captureStream(30);
+    const tracks = [...vStream.getVideoTracks()];
+    if (audio.enabled && audio.dest) {
+      tracks.push(...audio.dest.stream.getAudioTracks());
+    }
+    const stream = new MediaStream(tracks);
+    const mimeList = ['video/webm;codecs=vp9,opus', 'video/webm;codecs=vp8,opus', 'video/webm'];
+    const mime = mimeList.find(m => MediaRecorder.isTypeSupported(m)) || '';
+    try {
+      rec.recorder = new MediaRecorder(stream, mime ? { mimeType: mime, videoBitsPerSecond: 4500000 } : undefined);
+    } catch (e) {
+      rec.recorder = new MediaRecorder(stream);
+    }
+    rec.chunks = [];
+    rec.recorder.ondataavailable = e => { if (e.data && e.data.size > 0) rec.chunks.push(e.data); };
+    rec.recorder.onstop = () => {
+      const blob = new Blob(rec.chunks, { type: 'video/webm' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `rekaman_casting_velg_${state.alloyKey}_T${state.Tpour}_v${state.vGate}.webm`;
+      a.click();
+      URL.revokeObjectURL(url);
+    };
+    rec.recorder.start(250);
+    rec.active = true;
+    rec.startTs = performance.now();
+    const btn = document.getElementById('btnRec');
+    btn.classList.add('recording');
+    document.getElementById('lblRec').textContent = '00:00';
   });
 
   // =========================================================================
@@ -2434,6 +2959,8 @@
       const master = ctx.createGain();
       master.gain.value = 0;
       master.connect(ctx.destination);
+      const dest = ctx.createMediaStreamDestination();
+      master.connect(dest);
 
       const pinkBuf = makeNoiseBuffer(ctx, true);
       const whiteBuf = makeNoiseBuffer(ctx, false);
@@ -2484,7 +3011,7 @@
       ambSrc.start();
 
       Object.assign(audio, {
-        ctx, master, pourGain, pourBP, pourLP,
+        ctx, master, dest, pourGain, pourBP, pourLP,
         glugGain, glugLFO, steamGain, steamBP, ambGain
       });
       return true;
@@ -2775,6 +3302,28 @@
 
     // 2D Overlay
     drawHud(mvp, w, h, samp, fillProg, now * 0.001);
+
+    // Composite frame for video recorder if active
+    if (rec.active) {
+      if (rec.canvas.width !== glCanvas.width || rec.canvas.height !== glCanvas.height) {
+        rec.canvas.width = glCanvas.width;
+        rec.canvas.height = glCanvas.height;
+      }
+      rec.ctx.drawImage(glCanvas, 0, 0);
+      rec.ctx.drawImage(hudCanvas, 0, 0);
+      // Subtle thesis metadata watermark in recorded video
+      const pad = 16;
+      const meta = `${s.al.name}  ·  T_pour ${s.Tp}°C  ·  v_gate ${s.vg.toFixed(2)} m/s  ·  k_cool ${state.kCool.toFixed(2)}×  ·  t = ${state.simTime.toFixed(1)} s  ·  Fill ${Math.round(fillProg * 100)}%`;
+      rec.ctx.font = '500 13px "Inter", system-ui, sans-serif';
+      const mw = rec.ctx.measureText(meta).width + 20;
+      rec.ctx.fillStyle = 'rgba(18,19,21,0.72)';
+      rec.ctx.beginPath();
+      rec.ctx.roundRect(pad, rec.canvas.height - 38, mw, 24, 4);
+      rec.ctx.fill();
+      rec.ctx.fillStyle = '#eceef1';
+      rec.ctx.fillText(meta, pad + 10, rec.canvas.height - 22);
+      document.getElementById('lblRec').textContent = formatRecTime((now - rec.startTs) / 1000);
+    }
 
     // Real-time procedural foundry audio
     updateAudio(samp, fillProg, now * 0.001);
