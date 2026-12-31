@@ -250,6 +250,10 @@
     </div>
     <div class="hdr-actions">
       <div class="phase-pill"><span class="dot" id="phaseDot"></span><span id="phaseText">Siap Penuangan</span></div>
+      <select id="selCsvFmt" title="Format pemisah CSV" style="width:auto;padding:5px 7px;font-size:11px;">
+        <option value="id" selected>Excel ID (; | koma)</option>
+        <option value="en">Excel EN / Python (, | titik)</option>
+      </select>
       <button id="btnExport">Ekspor CSV</button>
     </div>
   </header>
@@ -1845,27 +1849,106 @@
     syncTimeUI(); drawCoolingCurve();
   });
 
-  // Export CSV for BAB IV thesis analysis
+  // Export neat, Excel-ready CSV for BAB IV thesis analysis
   document.getElementById('btnExport').addEventListener('click', () => {
     const s = state.sim;
+    const fmtMode = document.getElementById('selCsvFmt').value; // 'id' | 'en'
+    const isID = fmtMode === 'id';
+    const delim = isID ? ';' : ',';
+    const fmtNum = (n, d = 2) => {
+      const str = Number(n).toFixed(d);
+      return isID ? str.replace('.', ',') : str;
+    };
+    const stripHtml = (txt) => txt
+      .replace(/<[^>]+>/g, '')
+      .replace(/&amp;/g, '&')
+      .replace(/&lt;/g, '<')
+      .replace(/&gt;/g, '>')
+      .replace(/\s+/g, ' ')
+      .trim();
+    const esc = (v) => {
+      const str = String(v ?? '');
+      if (str.includes(delim) || str.includes('"') || str.includes('\n')) {
+        return '"' + str.replace(/"/g, '""') + '"';
+      }
+      return str;
+    };
+    const row = (arr) => arr.map(esc).join(delim);
+    const nowStr = new Date().toLocaleString('id-ID');
+
     const lines = [
-      `# Simulasi Sand Casting Velg ${s.al.name} - Cetakan ${s.md.name}`,
-      `# T_pour=${s.Tp} C, v_gate=${s.vg} m/s, k_cool=${state.kCool}, riser_ratio=${state.riserRatio}, T_mold=${s.Tm} C`,
-      `# t_fill=${s.tFill.toFixed(2)} s, Q=${s.Q_Ls.toFixed(3)} L/s, Re=${s.Re.toFixed(0)}, Fr=${s.Fr.toFixed(2)}, Cm=${s.Cm_cm2.toFixed(2)} s/cm2, Score=${s.score}`,
-      'waktu_s,T_flange_C,T_rim_C,T_spoke_C,T_hub_C,T_riser_C,T_gate_C,fs_hub,fs_rim'
+      `sep=${delim}`,
+      row(['LAPORAN SIMULASI 3D SAND CASTING VELG ALUMINIUM-MAGNESIUM']),
+      row(['Tanggal Ekspor', nowStr]),
+      '',
+      row(['1. PARAMETER INPUT SIMULASI']),
+      row(['Parameter', 'Nilai', 'Satuan', 'Keterangan']),
+      row(['Paduan Logam', s.al.name, '-', `Tliq = ${s.al.Tliq} °C | Tsol = ${s.al.Tsol} °C`]),
+      row(['Rentang Pembekuan (Mushy Zone)', fmtNum(s.al.Tliq - s.al.Tsol, 0), '°C', 'Tliq - Tsol']),
+      row(['Kondisi Cetakan Pasir', s.md.name, '-', `b_s = ${fmtNum(s.b_base, 0)} J/(m²·K·s^0.5)`]),
+      row(['Suhu Tuang (T_pour)', fmtNum(s.Tp, 0), '°C', `Superheat = +${fmtNum(s.superheat, 0)} °C`]),
+      row(['Kecepatan Aliran Gate (v_gate)', fmtNum(s.vg, 2), 'm/s', `Batas kritis Al-Mg ≈ ${fmtNum(s.al.vCrit, 2)} m/s`]),
+      row(['Faktor Laju Pendinginan (k_cool)', fmtNum(state.kCool, 2), '×', 'Pengali daya serap panas cetakan']),
+      row(['Rasio Ukuran Riser (vs Hub)', fmtNum(state.riserRatio, 2), '×', 'Syarat Chvorinov: ≥ 1,20×']),
+      row(['Suhu Awal Cetakan (T_mold)', fmtNum(s.Tm, 0), '°C', 'Suhu awal green sand']),
+      '',
+      row(['2. RINGKASAN HIDRAULIKA & KUALITAS CORAN']),
+      row(['Metrik', 'Nilai', 'Satuan', 'Status / Keterangan']),
+      row(['Volume Total Logam Cair', fmtNum(s.totalVol_L, 2), 'L', 'Velg + gating + riser']),
+      row(['Debit Aliran (Q)', fmtNum(s.Q_Ls, 3), 'L/s', '3× bottom ingate']),
+      row(['Waktu Pengisian (t_fill)', fmtNum(s.tFill, 2), 's', 'Total waktu isi rongga cetak']),
+      row(['Bilangan Reynolds (Re)', fmtNum(s.Re, 0), '-', s.Re > 12000 ? 'Turbulen Tinggi' : (s.Re > 8500 ? 'Transisi' : 'Terkendali')]),
+      row(['Bilangan Froude (Fr)', fmtNum(s.Fr, 2), '-', s.Fr > 1.2 ? 'Percikan Kuat' : 'Aliran Stabil']),
+      row(['Konstanta Cetakan (Cm)', fmtNum(s.Cm_cm2, 2), 's/cm²', 'Persamaan Chvorinov']),
+      row(['Margin Waktu Riser vs Hub', fmtNum(s.riserMargin, 1), 's', s.riserMargin >= 35 ? 'Solidifikasi terarah aman' : 'Perlu cek shrinkage hub']),
+      row(['Skor Kualitas Coran', fmtNum(s.score, 0), '/100', s.score >= 85 ? 'Sangat Baik' : (s.score >= 70 ? 'Baik' : (s.score >= 50 ? 'Perlu Optimasi' : 'Risiko Cacat Tinggi'))]),
+      '',
+      row(['3. RINGKASAN SOLIDIFIKASI & MIKROSTRUKTUR PER ZONA']),
+      row(['Zona', 'Modulus (cm)', 't Solidifikasi (s)', 't Liquidus (s)', 't Solidus (s)', 'Laju Pendinginan (°C/s)', 'Estimasi SDAS (µm)']),
+      ...['flange', 'rim', 'spoke', 'hub', 'riser', 'gate'].map(k => {
+        const z = s.zones[k];
+        return row([
+          z.label,
+          fmtNum(z.M, 2),
+          fmtNum(z.ts, 1),
+          fmtNum(z.tL, 1),
+          fmtNum(z.tS, 1),
+          fmtNum(z.dTdt, 3),
+          fmtNum(z.sdas, 1)
+        ]);
+      }),
+      '',
+      row(['4. DIAGNOSIS RISIKO CACAT']),
+      row(['Tingkat', 'Catatan Analisis']),
+      ...s.diags.map(d => row([
+        d.level === 'bad' ? 'RISIKO TINGGI' : (d.level === 'warn' ? 'WASPADA' : 'AMAN'),
+        stripHtml(d.text)
+      ])),
+      '',
+      row(['5. DATA KURVA PENDINGINAN (SUHU & FRAKSI PADAT vs WAKTU)']),
+      row([
+        'Waktu (s)',
+        'T Flange (°C)', 'T Rim (°C)', 'T Spoke (°C)', 'T Hub (°C)', 'T Riser (°C)', 'T Gate (°C)',
+        'fs Flange', 'fs Rim', 'fs Spoke', 'fs Hub', 'fs Riser'
+      ])
     ];
+
     for (const r of s.history) {
-      lines.push([
-        r.t.toFixed(2), r.flange.toFixed(2), r.rim.toFixed(2),
-        r.spoke.toFixed(2), r.hub.toFixed(2), r.riser.toFixed(2),
-        r.gate.toFixed(2), r.fs_hub.toFixed(3), r.fs_rim.toFixed(3)
-      ].join(','));
+      lines.push(row([
+        fmtNum(r.t, 2),
+        fmtNum(r.flange, 2), fmtNum(r.rim, 2), fmtNum(r.spoke, 2),
+        fmtNum(r.hub, 2), fmtNum(r.riser, 2), fmtNum(r.gate, 2),
+        fmtNum(r.fs_flange, 3), fmtNum(r.fs_rim, 3), fmtNum(r.fs_spoke, 3),
+        fmtNum(r.fs_hub, 3), fmtNum(r.fs_riser, 3)
+      ]));
     }
-    const blob = new Blob([lines.join('\n')], { type: 'text/csv;charset=utf-8;' });
+
+    const csvText = '\uFEFF' + lines.join('\r\n');
+    const blob = new Blob([csvText], { type: 'text/csv;charset=utf-8;' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = `casting_velg_${state.alloyKey}_T${state.Tpour}_v${state.vGate}.csv`;
+    a.download = `casting_velg_${state.alloyKey}_T${state.Tpour}_v${state.vGate}_${fmtMode.toUpperCase()}.csv`;
     a.click();
     URL.revokeObjectURL(url);
   });
